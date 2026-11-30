@@ -1,3 +1,4 @@
+/// <reference types="vitest/jsdom" />
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 import {
@@ -261,34 +262,37 @@ describe('getTimestamp', () => {
 });
 
 describe('createSavedQueryURL', () => {
-  const originalLocation = window.location;
+  const originalUrl = window.location.href;
 
   beforeEach(() => {
-    // @ts-ignore
-    delete window.location;
-    // @ts-ignore
-    window.location = {
-      origin: 'https://example.com',
-      pathname: '/myapp/page',
-    };
+    jsdom.reconfigure({ url: 'https://example.com/myapp/page' });
   });
 
   afterEach(() => {
-    Object.defineProperty(window, 'location', {
-      value: originalLocation,
-      writable: true,
-    });
+    jsdom.reconfigure({ url: originalUrl });
   });
 
   it('should create a URL with the given saved query id', () => {
-    const url = createSavedQueryURL('12345');
+    const url = createSavedQueryURL('12345', 'table');
     expect(url).toBe('https://example.com/myapp/page?sq=12345');
   });
 
   it('should encode the id if it contains special characters', () => {
-    const url = createSavedQueryURL('id with spaces & symbols');
+    const url = createSavedQueryURL('id with spaces & symbols', 'table');
     expect(url).toBe(
       'https://example.com/myapp/page?sq=id+with+spaces+%26+symbols',
+    );
+  });
+
+  it('includes the line chart view when requested', () => {
+    expect(createSavedQueryURL('12345', 'linechart')).toBe(
+      'https://example.com/myapp/page?sq=12345&view=linechart',
+    );
+  });
+
+  it('does not include the table view in the saved query URL', () => {
+    expect(createSavedQueryURL('12345', 'table')).toBe(
+      'https://example.com/myapp/page?sq=12345',
     );
   });
 });
