@@ -21,14 +21,16 @@ const getTranslations = (t: TFunction) => ({
   ),
 });
 
-export function createTranslatedChartStory(
-  ChartComponent: ComponentType<ChartProps>,
+export function createTranslatedChartStory<Props extends ChartProps>(
+  ChartComponent: ComponentType<Props>,
 ) {
-  return function TranslatedChartStory(
-    props: Omit<ChartProps, 'translations'>,
-  ) {
+  return function TranslatedChartStory(props: Omit<Props, 'translations'>) {
     const { t } = useTranslation();
-    return <ChartComponent {...props} translations={getTranslations(t)} />;
+    const chartProps = {
+      ...props,
+      translations: getTranslations(t),
+    } as unknown as Props;
+    return <ChartComponent {...chartProps} />;
   };
 }
 
@@ -184,6 +186,16 @@ const manySeriesPxTable = createChartPxTable(
   },
 );
 
+const manyPointsPxTable = createChartPxTable(
+  Array.from({ length: 100 }, (_, index) => `${1925 + index}`),
+  [
+    { code: 'A', label: 'Region A' },
+    { code: 'B', label: 'Region B' },
+  ],
+  (_year, seriesCode, yearIndex) =>
+    100 + yearIndex + (seriesCode === 'B' ? 50 : 0),
+);
+
 const longLegendLabelsPxTable = createChartPxTable(
   ['2020', '2021', '2022', '2023'],
   [
@@ -241,6 +253,7 @@ export const chartStoryArgs = {
     args: { pxtable: defaultPxTable, colors: [] },
   },
   ManySeries: { args: { pxtable: manySeriesPxTable } },
+  ManyPoints: { args: { pxtable: manyPointsPxTable } },
   SparseData: {
     args: { pxtable: sparseDataPxTable, colors: ['#24a148', '#8a3ffc'] },
   },
