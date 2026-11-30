@@ -6,41 +6,71 @@ import Presentation from './Presentation';
 import classes from './Presentation.module.scss';
 import type { PxTable } from '@pxweb2/pxweb2-ui';
 
-const { table } = vi.hoisted(() => ({
-  table: {
-    metadata: {
-      id: '1',
-      language: 'en',
-      availableLanguages: ['en'],
-      label: 'Test table',
-      updated: new Date('2026-01-01'),
-      source: '',
-      infofile: '',
-      decimals: 0,
-      officialStatistics: false,
-      aggregationAllowed: false,
-      contents: '',
-      descriptionDefault: false,
-      matrix: '',
-      subjectCode: '',
-      subjectArea: '',
-      variables: [],
-      contacts: [],
-      definitions: {},
-      notes: [],
+const { table, mockLineChart, mockBarChart, mockT, mockApp, mockPivotToChart } =
+  vi.hoisted(() => ({
+    table: {
+      metadata: {
+        id: '1',
+        language: 'en',
+        availableLanguages: ['en'],
+        label: 'Test table',
+        updated: new Date('2026-01-01'),
+        source: '',
+        infofile: '',
+        decimals: 0,
+        officialStatistics: false,
+        aggregationAllowed: false,
+        contents: '',
+        descriptionDefault: false,
+        matrix: '',
+        subjectCode: '',
+        subjectArea: '',
+        variables: [],
+        contacts: [],
+        definitions: {},
+        notes: [],
+      },
+      data: { cube: {}, variableOrder: [], isLoaded: true },
+      stub: [],
+      heading: [],
+    } satisfies PxTable,
+    mockLineChart: vi.fn(
+      (props: { numberFormatter: (value: number) => string }) => {
+        void props.numberFormatter;
+        return null;
+      },
+    ),
+    mockBarChart: vi.fn(
+      (props: {
+        numberFormatter: (value: number) => string;
+        orientation?: string;
+      }) => {
+        void props.numberFormatter;
+        return (
+          <div data-testid={`bar-chart-${props.orientation ?? 'vertical'}`} />
+        );
+      },
+    ),
+    mockT: vi.fn((key: string, options?: { value: string }) =>
+      options ? `${key}:${options.value}` : key,
+    ),
+    mockApp: {
+      isMobile: false,
+      screenSize: 'large',
+      getSavedQueryId: () => '',
     },
-    data: { cube: {}, variableOrder: [], isLoaded: true },
-    stub: [],
-    heading: [],
-  } satisfies PxTable,
+    mockPivotToChart: vi.fn(),
+  }));
+
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({ t: mockT, i18n: { language: 'en' } }),
+}));
+vi.mock('../../util/config/getConfig', () => ({
+  getConfig: () => ({ features: { chartEnabled: true } }),
 }));
 
 vi.mock('../../context/useApp', () => ({
-  default: () => ({
-    isMobile: false,
-    screenSize: 'large',
-    getSavedQueryId: () => '',
-  }),
+  default: () => mockApp,
 }));
 vi.mock('../../context/useTableData', () => {
   const tableData = {
@@ -49,6 +79,7 @@ vi.mock('../../context/useTableData', () => {
     setIsFadingTable: vi.fn(),
     fetchTableData: vi.fn(),
     pivotToDesktop: vi.fn(),
+    pivotToChart: mockPivotToChart,
     setChart: vi.fn(),
   };
   return { default: () => tableData };
@@ -72,7 +103,8 @@ vi.mock('../ContentTop/ContentTop', () => ({
 }));
 vi.mock('@pxweb2/pxweb2-ui', () => ({
   Table: () => <table aria-label="Test table" />,
-  LineChart: () => null,
+  LineChart: mockLineChart,
+  BarChart: mockBarChart,
   EmptyState: () => null,
   LocalAlert: () => null,
 }));
@@ -111,6 +143,7 @@ function renderPresentation(
     clientWidth: 500,
     scrollLeft: 0,
   },
+  initialEntry = '/',
 ) {
   // jsdom has no layout; provide dimensions before the mount effect runs.
   vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(
@@ -124,7 +157,7 @@ function renderPresentation(
   );
 
   const result = render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[initialEntry]}>
       <Presentation
         selectedTabId="1"
         isExpanded={false}
@@ -145,7 +178,15 @@ function renderPresentation(
     );
   }
 
-  expect(result.getByRole('table', { name: 'Test table' })).toBeInTheDocument();
+  if (initialEntry === '/') {
+    expect(
+      result.getByRole('table', { name: 'Test table' }),
+    ).toBeInTheDocument();
+  } else {
+    expect(
+      result.container.querySelector('table[aria-label="Test table"]'),
+    ).toBeInTheDocument();
+  }
 
   return { ...result, tableContainer, gradientContainer };
 }
@@ -153,6 +194,11 @@ function renderPresentation(
 describe('Presentation', () => {
   afterEach(() => {
     vi.restoreAllMocks();
+    mockLineChart.mockClear();
+    mockBarChart.mockClear();
+    mockT.mockClear();
+    mockPivotToChart.mockClear();
+    mockApp.isMobile = false;
   });
 
   it('renders the table and gradient containers', () => {
@@ -160,6 +206,62 @@ describe('Presentation', () => {
     expect(tableContainer).toBeInTheDocument();
     expect(gradientContainer).toBeInTheDocument();
   });
+
+  it.each([
+    { view: 'linechart', chart: mockLineChart },
+    { view: 'barchart', chart: mockBarChart },
+  ])('passes translated number formatting to the $view', ({ view, chart }) => {
+    renderPresentation(undefined, `/?view=${view}`);
+
+    const chartProps = chart.mock.calls[0]?.[0];
+    expect(chartProps).toBeDefined();
+    if (!chartProps) {
+      throw new Error('The selected chart was not rendered');
+    }
+    const numberFormatter = chartProps.numberFormatter;
+
+    expect(numberFormatter(1234.5)).toBe('number.simple_number:1234.5');
+    expect(mockT).toHaveBeenCalledWith('number.simple_number', {
+      value: '1234.5',
+    });
+  });
+
+  it('renders the horizontal bar chart with translated number formatting', () => {
+    const { getByTestId } = renderPresentation(
+      undefined,
+      '/?view=horizontalbarchart',
+    );
+
+    expect(getByTestId('bar-chart-horizontal')).toBeVisible();
+    expect(getByTestId('bar-chart-vertical')).not.toBeVisible();
+    const chartProps = mockBarChart.mock.calls.find(
+      ([props]) => props.orientation === 'horizontal',
+    )?.[0];
+    expect(chartProps?.numberFormatter(1234.5)).toBe(
+      'number.simple_number:1234.5',
+    );
+  });
+
+  it.each(['linechart', 'barchart', 'horizontalbarchart'])(
+    'pivots the %s view to chart when the screen size changes',
+    (view) => {
+      const { rerender } = renderPresentation(undefined, `/?view=${view}`);
+      mockPivotToChart.mockClear();
+      mockApp.isMobile = true;
+
+      rerender(
+        <MemoryRouter initialEntries={[`/?view=${view}`]}>
+          <Presentation
+            selectedTabId="1"
+            isExpanded={false}
+            setIsExpanded={vi.fn()}
+          />
+        </MemoryRouter>,
+      );
+
+      expect(mockPivotToChart).toHaveBeenCalledTimes(1);
+    },
+  );
 
   describe('Presentation gradient handling', () => {
     afterEach(() => {
