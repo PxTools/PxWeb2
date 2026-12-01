@@ -22,6 +22,7 @@ import {
 import { useResponsivePixelsPerRem } from '../Utils/useResponsivePixelsPerRem';
 import { mapPxTableToChartDataset } from '../Utils/chartDataMapper';
 import {
+  calculateChartLayout,
   getAdaptiveValueAxisMin,
   getAdaptiveValueAxisMax,
   getAdaptiveValueAxisInterval,
@@ -38,26 +39,6 @@ import EmptyState from '../../EmptyState/EmptyState';
 import type { EmptyStateProps } from '../../EmptyState/EmptyState';
 import type { PxTable } from '../../../shared-types/pxTable';
 import type { ScreenSize } from '../../../types/screenSize';
-
-// Pixel gap between the x-axis labels and the chart legend.
-const X_AXIS_LABEL_TO_LEGEND_GAP = 16;
-// Height of plot area in pixels for different screen sizes.
-const CHART_PLOT_HEIGHT_PX: Record<ScreenSize, number> = {
-  xxlarge: 680,
-  xlarge: 542,
-  large: 528,
-  medium: 500,
-  small: 400,
-  xsmall: 300,
-};
-// Minimum height of a horizontal category row in pixels.
-const MIN_HORIZONTAL_CATEGORY_ROW_HEIGHT_PX = 24;
-// Aspect ratio of the chart's height relative to its width (ideal ratio).
-const CHART_ASPECT_HEIGHT_PER_WIDTH = 9 / 16;
-// Minimum plot height in pixels.
-const MIN_PLOT_HEIGHT_PX = 280;
-// Offset to subtract from the viewport height to determine the maximum plot height.
-const VIEWPORT_HEIGHT_OFFSET_PX = 400;
 
 export type ChartInstance = echarts.EChartsType;
 
@@ -280,51 +261,21 @@ export function CartesianChart({
       categoryLabels,
     ],
   );
-  const xAxisLabelsHeight = isHorizontal ? 0 : categoryLabelHeight;
-  const horizontalRowHeight = Math.max(
-    MIN_HORIZONTAL_CATEGORY_ROW_HEIGHT_PX,
-    categoryLabelHeight + 8,
-  );
-  // Minimum height for horizontal charts based on the number of rows and row height.
-  const horizontalMinimumHeightPx =
-    dataset.source.length * horizontalRowHeight + X_AXIS_LABEL_TO_LEGEND_GAP;
-
-  // Fallback plot height for the chart, considering horizontal minimum height if applicable.
-  const fallbackPlotHeightPx = isHorizontal
-    ? Math.max(CHART_PLOT_HEIGHT_PX[screenSize], horizontalMinimumHeightPx)
-    : CHART_PLOT_HEIGHT_PX[screenSize];
-
-  // Base plot height for the chart, calculated from chart width and aspect ratio.
-  const basePlotHeightPx =
-    chartWidth === null
-      ? CHART_PLOT_HEIGHT_PX[screenSize]
-      : chartWidth * CHART_ASPECT_HEIGHT_PER_WIDTH;
-
-  // Chart plot height for horizontal and vertical orientations.
-  const chartPlotHeightHorizontalPx = Math.max(
-    basePlotHeightPx,
-    horizontalMinimumHeightPx,
-  );
-  const chartPlotHeightVerticalPx = Math.max(
-    MIN_PLOT_HEIGHT_PX,
-    viewportHeight === null
-      ? basePlotHeightPx
-      : Math.min(basePlotHeightPx, viewportHeight - VIEWPORT_HEIGHT_OFFSET_PX),
-  );
-
-  // Select the appropriate chart plot height based on orientation.
-  const chartPlotHeightPx = isHorizontal
-    ? chartPlotHeightHorizontalPx
-    : chartPlotHeightVerticalPx;
-
-  // Convert chart plot height from pixels to rem units.
-  const chartPlotHeightRem = chartPlotHeightPx / pixelsPerRem;
-
-  // Grid height for the chart, ensuring it is non-negative and accounts for X-axis labels.
-  const gridHeight = Math.max(
-    0,
-    chartPlotHeightPx - X_AXIS_LABEL_TO_LEGEND_GAP + xAxisLabelsHeight,
-  );
+  const {
+    chartPlotHeightRem,
+    fallbackGridHeight,
+    gridHeight,
+    xAxisLabelsHeight,
+    xAxisLabelToLegendGap,
+  } = calculateChartLayout({
+    screenSize,
+    isHorizontal,
+    chartWidth,
+    viewportHeight,
+    categoryCount: dataset.source.length,
+    categoryLabelHeight,
+    pixelsPerRem,
+  });
 
   // Bar charts with no negative values start at zero; a line-chart axis break
   // also requires a zero minimum. Otherwise, use the adaptive minimum so
@@ -354,11 +305,6 @@ export function CartesianChart({
       }),
     ) as echarts.EChartsOption['series'];
 
-    const fallbackGridHeight = Math.max(
-      0,
-      fallbackPlotHeightPx - X_AXIS_LABEL_TO_LEGEND_GAP + xAxisLabelsHeight,
-    );
-
     const valueAxisBreakOptions = valueAxisBreak
       ? {
           breaks: [valueAxisBreak],
@@ -371,7 +317,7 @@ export function CartesianChart({
       grid: {
         top: 0,
         height: fallbackGridHeight,
-        bottom: fallbackLegendHeight + X_AXIS_LABEL_TO_LEGEND_GAP,
+        bottom: fallbackLegendHeight + xAxisLabelToLegendGap,
         left: 0,
         right: 0,
         //'same' keeps axis labels inside the grid rect
@@ -540,7 +486,8 @@ export function CartesianChart({
     seriesType,
     isHorizontal,
     resolvedColors,
-    xAxisLabelsHeight,
+    fallbackGridHeight,
+    xAxisLabelToLegendGap,
     isSmallScreen,
     chartTitle,
     chartSourcePart1,
@@ -552,7 +499,6 @@ export function CartesianChart({
     rotatedAxisLabelConfig,
     categoryYAxisLabelConfig,
     categoryLabelWidth,
-    fallbackPlotHeightPx,
     resolvedNumberFormatter,
     valueAxisMin,
     valueAxisInterval,
@@ -575,7 +521,7 @@ export function CartesianChart({
 
   const height =
     chartPlotHeightRem +
-    (xAxisLabelsHeight + X_AXIS_LABEL_TO_LEGEND_GAP + calculatedLegendHeight) /
+    (xAxisLabelsHeight + xAxisLabelToLegendGap + calculatedLegendHeight) /
       pixelsPerRem;
 
   // Run callback function to set reference  current chart Let the parent access the chart instance, then clear it when this effect reruns or unmounts.

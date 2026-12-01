@@ -58,14 +58,21 @@ vi.mock('../Utils/chartOptionBuilder', async () => {
   };
 });
 
-vi.mock('../Utils/chartHelper', () => ({
-  getChartCssVariables: vi.fn(),
-  getAdaptiveValueAxisMin: vi.fn(),
-  getAdaptiveValueAxisMax: vi.fn(),
-  getAdaptiveValueAxisInterval: vi.fn(),
-  getValueAxisBreak: vi.fn(),
-  checkMultipleUnits: vi.fn(),
-}));
+vi.mock('../Utils/chartHelper', async () => {
+  const actual = await vi.importActual<typeof import('../Utils/chartHelper')>(
+    '../Utils/chartHelper',
+  );
+
+  return {
+    ...actual,
+    getChartCssVariables: vi.fn(),
+    getAdaptiveValueAxisMin: vi.fn(),
+    getAdaptiveValueAxisMax: vi.fn(),
+    getAdaptiveValueAxisInterval: vi.fn(),
+    getValueAxisBreak: vi.fn(),
+    checkMultipleUnits: vi.fn(),
+  };
+});
 
 const mockDataset: EChartsDataset = {
   title: 'Population by year',
