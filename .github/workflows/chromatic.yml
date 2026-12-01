@@ -6,13 +6,9 @@ on:
   push:
     branches:
       - main
-    paths:
-      - 'packages/pxweb2-ui/**'
   pull_request:
     branches:
       - main
-    paths:
-      - 'packages/pxweb2-ui/**'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -31,6 +27,42 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Detect UI changes
+        id: changes
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PUSH_BASE_SHA: ${{ github.event.before }}
+          PUSH_HEAD_SHA: ${{ github.sha }}
+        run: |
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            # Compare the entire PR against its common ancestor with the base branch,
+            # excluding changes made only on the base branch since the PR diverged.
+            base="$(git merge-base "$PR_BASE_SHA" "$PR_HEAD_SHA")"
+            head="$PR_HEAD_SHA"
+          else
+            # Compare the branch before and after the push, including all pushed commits.
+            base="$PUSH_BASE_SHA"
+            head="$PUSH_HEAD_SHA"
+            # Initial or force pushes may have no available base; run rather than risk a false skip.
+            if ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
+              echo "Push base unavailable; running Chromatic to avoid skipping UI changes."
+              echo "ui_changed=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+
+          # Limit detection to UI files. Treat renames as additions/deletions so moves
+          # into or out of the UI package also trigger Chromatic.
+          changed_files="$(git diff --name-only --no-renames "$base" "$head" -- packages/pxweb2-ui/)"
+          # Control the build and Chromatic's skip input without skipping the required job.
+          if [ -n "$changed_files" ]; then
+            echo "ui_changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ui_changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Set up Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -39,9 +71,11 @@ jobs:
       - name: Install dependencies
         run: npm ci
       - name: Build style-dictionary
+        if: steps.changes.outputs.ui_changed == 'true'
         run: npm run build-style-dictionary
 
       - name: Publish to Chromatic
         uses: chromaui/action@5d18868345f53a8f61258ad393396c7e169100fd # v18.14.4
         with:
           projectToken: ${{ secrets.CHROMATIC_PROJECT_TOKEN }}
+          skip: ${{ steps.changes.outputs.ui_changed != 'true' }}
