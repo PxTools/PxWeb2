@@ -76,18 +76,18 @@ export function calculateChartLayout({
       ? CHART_PLOT_HEIGHT_PX[screenSize]
       : chartWidth * CHART_ASPECT_HEIGHT_PER_WIDTH;
 
+  const viewportPlotHeightPx =
+    viewportHeight === null
+      ? basePlotHeightPx
+      : Math.min(
+          basePlotHeightPx,
+          viewportHeight - VIEWPORT_HEIGHT_OFFSET_PX,
+        );
+
   // Select the appropriate chart plot height based on orientation.
   const chartPlotHeightPx = isHorizontal
     ? Math.max(basePlotHeightPx, horizontalMinimumHeightPx)
-    : Math.max(
-        MIN_PLOT_HEIGHT_PX,
-        viewportHeight === null
-          ? basePlotHeightPx
-          : Math.min(
-              basePlotHeightPx,
-              viewportHeight - VIEWPORT_HEIGHT_OFFSET_PX,
-            ),
-      );
+    : Math.max(MIN_PLOT_HEIGHT_PX, viewportPlotHeightPx);
 
   return {
     chartPlotHeightPx,
