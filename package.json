@@ -1,6 +1,6 @@
 {
   "name": "@pxweb2/source",
-  "version": "2.14.0",
+  "version": "2.15.0",
   "license": "MIT",
   "type": "module",
   "scripts": {
@@ -22,13 +22,13 @@
     "@uidotdev/usehooks": "^2.4.1",
     "@vitejs/plugin-react": "^6.3.0",
     "i18next": "^26.7.2",
-    "i18next-browser-languagedetector": "^8.3.0",
-    "i18next-http-backend": "^4.0.10",
+    "i18next-browser-languagedetector": "^8.3.1",
+    "i18next-http-backend": "^4.1.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-i18next": "^17.1.13",
     "react-markdown": "^10.1.0",
-    "react-virtuoso": "^4.18.23",
+    "react-virtuoso": "^4.18.24",
     "sass": "^1.108.2",
     "uuid": "^14.0.3",
     "vite": "^8.3.8"
@@ -36,7 +36,7 @@
   "devDependencies": {
     "@rolldown/plugin-babel": "^0.3.1",
     "@types/lodash": "^4.17.27",
-    "@types/node": "^24.19.2",
+    "@types/node": "^26.6.6",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@typescript-eslint/eslint-plugin": "^8.73.0",
@@ -47,18 +47,18 @@
     "eslint": "^10.15.0",
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-react-hooks": "^7.1.1",
-    "eslint-plugin-storybook": "10.6.7",
+    "eslint-plugin-storybook": "10.6.8",
     "jsdom": "^31.0.1",
     "style-dictionary": "^5.8.0",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
     "unplugin-dts": "^1.1.2",
-    "wrangler": "^4.164.0"
+    "wrangler": "^4.166.0"
   },
   "engines": {
-    "node": ">=24",
-    "npm": ">=11.13.0"
+    "node": ">=26",
+    "npm": ">=11.20.0"
   },
-  "packageManager": "npm@11.13.0",
+  "packageManager": "npm@11.20.0",
   "readme": "ERROR: No README data found!",
   "_id": "@pxweb2/source@0.0.0",
   "workspaces": [
