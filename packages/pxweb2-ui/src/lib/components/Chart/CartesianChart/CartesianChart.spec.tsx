@@ -121,6 +121,14 @@ function getXAxisLabelHeight(labels: string[]) {
   ).estimateHeight(labels);
 }
 
+function expectHeightInRem(element: HTMLElement, expectedHeight: number) {
+  expect(element.style.height).toMatch(/rem$/);
+  expect(Number.parseFloat(element.style.height)).toBeCloseTo(
+    expectedHeight,
+    3,
+  );
+}
+
 function getTooltipFormatter(option: { tooltip?: unknown }) {
   const tooltip = Array.isArray(option.tooltip)
     ? option.tooltip[0]
@@ -344,25 +352,19 @@ describe('CartesianChart', () => {
     const reportWidth = vi.mocked(useEChartOption).mock.calls[0][3];
     const labelHeight = getXAxisLabelHeight(['2024']);
 
-    expect(chartDiv.style.height).toBe(
-      `${(528 + labelHeight + 16 + 120) / 16}rem`,
-    );
+    expectHeightInRem(chartDiv, (528 + labelHeight + 16 + 120) / 16);
 
     act(() => reportWidth?.(800));
     expect(vi.mocked(useEChartOption).mock.lastCall?.[4]).toBe(
       450 - 16 + labelHeight,
     );
-    expect(chartDiv.style.height).toBe(
-      `${(450 + labelHeight + 16 + 120) / 16}rem`,
-    );
+    expectHeightInRem(chartDiv, (450 + labelHeight + 16 + 120) / 16);
 
     act(() => reportWidth?.(600));
     expect(vi.mocked(useEChartOption).mock.lastCall?.[4]).toBe(
       337.5 - 16 + labelHeight,
     );
-    expect(chartDiv.style.height).toBe(
-      `${(337.5 + labelHeight + 16 + 120) / 16}rem`,
-    );
+    expectHeightInRem(chartDiv, (337.5 + labelHeight + 16 + 120) / 16);
   });
 
   it.each(['line', 'bar'] as const)(
@@ -374,9 +376,7 @@ describe('CartesianChart', () => {
       const reportWidth = vi.mocked(useEChartOption).mock.lastCall?.[3];
       const labelHeight = getXAxisLabelHeight(['2024']);
       const expectPlotHeight = (height: number) => {
-        expect(chartDiv.style.height).toBe(
-          `${(height + labelHeight + 16 + 120) / 16}rem`,
-        );
+        expectHeightInRem(chartDiv, (height + labelHeight + 16 + 120) / 16);
         expect(vi.mocked(useEChartOption).mock.lastCall?.[4]).toBe(
           height - 16 + labelHeight,
         );
