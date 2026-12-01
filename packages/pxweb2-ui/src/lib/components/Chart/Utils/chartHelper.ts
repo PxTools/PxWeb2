@@ -79,10 +79,7 @@ export function calculateChartLayout({
   const viewportPlotHeightPx =
     viewportHeight === null
       ? basePlotHeightPx
-      : Math.min(
-          basePlotHeightPx,
-          viewportHeight - VIEWPORT_HEIGHT_OFFSET_PX,
-        );
+      : Math.min(basePlotHeightPx, viewportHeight - VIEWPORT_HEIGHT_OFFSET_PX);
 
   // Select the appropriate chart plot height based on orientation.
   const chartPlotHeightPx = isHorizontal
