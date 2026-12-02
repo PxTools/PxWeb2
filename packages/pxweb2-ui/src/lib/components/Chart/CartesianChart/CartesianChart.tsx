@@ -316,6 +316,7 @@ export function CartesianChart({
       ...buildDatasetOption(dataset),
       grid: {
         top: 0,
+        // Initial grid height before any responsive adjustments are applied.
         height: fallbackGridHeight,
         bottom: fallbackLegendHeight + xAxisLabelToLegendGap,
         left: 0,

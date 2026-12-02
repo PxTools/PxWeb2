@@ -297,6 +297,7 @@ export function useEChartOption(
     number | null
   >(null);
 
+  // Initialize the chart and set up the responsive legend and grid height handling.
   useEffect(() => {
     if (!enabled || !divRef.current) {
       onWidthChange?.(null);
@@ -403,6 +404,7 @@ export function useEChartOption(
     };
   }, [option, renderer, enabled, onWidthChange]);
 
+  // Update the chart's grid height and apply Y-axis break marks when the gridHeight or other dependencies change.
   useEffect(() => {
     gridHeightRef.current = gridHeight;
     const chart = chartRef.current;
