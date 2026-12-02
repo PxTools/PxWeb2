@@ -42,7 +42,7 @@ describe('chartDownload', () => {
     } as unknown as echarts.EChartsType;
     const anchorClick = vi
       .spyOn(HTMLAnchorElement.prototype, 'click')
-      .mockImplementation(() => {});
+      .mockImplementation(() => undefined);
 
     await exportPngFromSvgChart(sourceChart, 'chart');
 
@@ -102,7 +102,7 @@ describe('chartDownload', () => {
     } as unknown as echarts.EChartsType;
     const anchorClick = vi
       .spyOn(HTMLAnchorElement.prototype, 'click')
-      .mockImplementation(() => {});
+      .mockImplementation(() => undefined);
 
     await downloadChartImage(sourceChart, '', 'svg');
 
@@ -155,7 +155,7 @@ describe('chartDownload', () => {
     } as unknown as echarts.EChartsType;
     const anchorClick = vi
       .spyOn(HTMLAnchorElement.prototype, 'click')
-      .mockImplementation(() => {});
+      .mockImplementation(() => undefined);
 
     await exportPngFromSvgChart(sourceChart, 'chart');
 
