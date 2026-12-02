@@ -10,9 +10,10 @@ To get started with contributing, please follow these steps:
 3. Create a new branch from the `main` branch. Name your branch descriptively, indicating the purpose of your changes.
 4. Make your changes and ensure that the code follows the project's coding conventions.
 5. Test your changes thoroughly to ensure they work as expected.
-6. Commit your changes with a clear and descriptive commit message.
+6. Commit your changes with a concise, imperative Conventional Commit message.
 7. Push your changes to your forked repository.
-8. Open a pull request against the `main` branch of the original repository.
+8. Open a pull request against the `main` branch of the original repository. Its title must use a Conventional Commit prefix, such as `feat:`, `fix:`, or `chore:`.
+9. After approval, merge the pull request using squash-and-merge.
 
 ## 3rd Party Components
 
