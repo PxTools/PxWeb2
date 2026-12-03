@@ -4,12 +4,8 @@ import cl from 'clsx';
 
 import styles from './CartesianChart.module.scss';
 import { Button } from '../../Button/Button';
-import {
-  buildDatasetOption,
-  buildSeriesOption,
-} from '../Utils/chartOptionBuilder';
+import { buildCartesianChartOption } from './cartesianChartOptionBuilder';
 import { createActiveLineMarker } from '../Utils/chartActiveLineMarker';
-import { getBarLegendSymbol } from '../Utils/chartSymbols';
 import { getFallbackLegendHeight } from '../Utils/chartLegendHelper';
 import { useEChartOption } from '../Utils/useEChartOption';
 import {
@@ -24,7 +20,6 @@ import { mapPxTableToChartDataset } from '../Utils/chartDataMapper';
 import {
   calculateChartLayout,
   getAdaptiveValueAxisMin,
-  getAdaptiveValueAxisMax,
   getAdaptiveValueAxisInterval,
   getChartCssVariables,
   checkMultipleUnits,
@@ -162,8 +157,6 @@ export function CartesianChart({
   const hasLegendOverflow = dataset.series.length > 5;
   const shouldShowLegendToggle = hasLegendOverflow && isMediumOrSmallerScreen;
   const shouldShowLimitedLegend = shouldShowLegendToggle && !isLegendExpanded;
-  const chartTitle = dataset.title;
-  const chartSourcePart1 = dataset.origin;
   const memoizedAllLegendData = useMemo(
     () => dataset.series.map((series) => series.name),
     [dataset.series],
@@ -288,231 +281,80 @@ export function CartesianChart({
     valueAxisBreak;
   const valueAxisMin = valueAxisShouldBeZeroBased ? 0 : getAdaptiveValueAxisMin;
 
-  const option = useMemo<echarts.EChartsOption>(() => {
-    const fallbackLegendHeight = getFallbackLegendHeight(visibleLegendData);
-    const series = buildSeriesOption(dataset, seriesType, resolvedColors).map(
-      (seriesOption, index) => ({
-        ...seriesOption,
-        emphasis: {
-          ...seriesOption.emphasis,
-          ...(isMediumOrSmallerScreen
-            ? { disabled: true }
-            : { focus: 'series' as const }),
+  const formatTooltip = useCallback(
+    (params: unknown) =>
+      formatChartTooltip(
+        params,
+        dataset,
+        hoveredSeriesIndexRef.current,
+        isMediumOrSmallerScreen,
+        {
+          tooltipContent: styles.tooltipContent,
+          tooltipMarker: styles.tooltipMarker,
+          tooltipRow: styles.tooltipRow,
+          tooltipSeries: styles.tooltipSeries,
+          tooltipTitle: styles.tooltipTitle,
         },
-        encode: isHorizontal
-          ? { x: dataset.series[index].key, y: 'name' }
-          : { x: 'name', y: dataset.series[index].key },
+        getTooltipSymbolSvg,
+        (point) => activeLineMarkerRef.current?.update(point),
+      ),
+    [dataset, isMediumOrSmallerScreen, getTooltipSymbolSvg],
+  );
+
+  const option = useMemo<echarts.EChartsOption>(
+    () =>
+      buildCartesianChartOption({
+        dataset,
+        seriesType,
+        isHorizontal,
+        isSmallScreen,
+        isMediumOrSmallerScreen,
+        resolvedColors,
+        visibleLegendData,
+        fallbackGridHeight,
+        xAxisLabelToLegendGap,
+        staticTitle,
+        wrappedCategoryAxisName,
+        wrappedValueAxisName,
+        axisFontSize,
+        axisLineHeight,
+        formatRotatedAxisLabel: rotatedAxisLabelConfig.formatter,
+        formatCategoryYAxisLabel: categoryYAxisLabelConfig.formatter,
+        categoryLabelWidth,
+        resolvedNumberFormatter,
+        valueAxisMin,
+        tooltipClassName: styles.tooltip,
+        valueAxisInterval,
+        valueAxisBreak,
+        valueAxisZeroBased,
+        formatTooltip,
       }),
-    ) as echarts.EChartsOption['series'];
-
-    const valueAxisBreakOptions = valueAxisBreak
-      ? {
-          breaks: [valueAxisBreak],
-          breakArea: { show: false },
-        }
-      : {};
-
-    return {
-      ...buildDatasetOption(dataset),
-      grid: {
-        top: 0,
-        // Initial grid height before any responsive adjustments are applied.
-        height: fallbackGridHeight,
-        bottom: fallbackLegendHeight + xAxisLabelToLegendGap,
-        left: 0,
-        right: 0,
-        //'same' keeps axis labels inside the grid rect
-        outerBoundsMode: 'same',
-        // 'all' keeps the axis names inside the grid rect
-        outerBoundsContain: 'all',
-      },
-      title: [
-        {
-          text: chartTitle,
-          left: 'left',
-          show: false,
-          top: 'top',
-        },
-        {
-          text: chartSourcePart1,
-          subtext: staticTitle,
-          left: 'left',
-          show: false,
-          bottom: '0',
-        },
-      ],
-
-      xAxis: isHorizontal
-        ? {
-            type: 'value' as const,
-            name: wrappedValueAxisName,
-            axisLabel: isSmallScreen
-              ? {
-                  fontSize: axisFontSize,
-                  margin: 13,
-                  rotate: 45,
-                  interval: 0,
-                  align: 'right',
-                  lineHeight: axisLineHeight,
-                  verticalAlign: 'top',
-                  overflow: 'break',
-                  hideOverlap: true,
-                  formatter: (value: string | number) =>
-                    rotatedAxisLabelConfig.formatter(
-                      value,
-                      resolvedNumberFormatter,
-                    ),
-                }
-              : {
-                  fontSize: axisFontSize,
-                  margin: 13,
-                  hideOverlap: true,
-                  formatter: (value: string | number) =>
-                    resolvedNumberFormatter(Number(value)),
-                },
-            nameTextStyle: {
-              fontSize: axisFontSize,
-              lineHeight: axisLineHeight,
-            },
-            scale: false,
-            min: valueAxisMin,
-            max: (value) => getAdaptiveValueAxisMax(value, valueAxisZeroBased),
-            axisLine: { show: true },
-            axisTick: { show: true, length: 10 },
-          }
-        : {
-            type: 'category' as const,
-            name: wrappedCategoryAxisName,
-            nameLocation: 'end',
-            // Keeps the axis name clear of the rotated labels instead of using a hardcoded nameGap.
-            nameMoveOverlap: true,
-            nameTextStyle: {
-              fontSize: axisFontSize,
-              lineHeight: axisLineHeight,
-            },
-            axisLabel: {
-              fontSize: axisFontSize,
-              margin: 13,
-              rotate: 45,
-              interval: 0,
-              align: 'right',
-              lineHeight: axisLineHeight,
-              verticalAlign: 'top',
-              overflow: 'break',
-              hideOverlap: true,
-              formatter: (value: string | number) =>
-                rotatedAxisLabelConfig.formatter(value),
-            },
-            axisLine: {
-              show: true,
-              onZero: false,
-            },
-            axisTick: { show: true, alignWithLabel: true, length: 10 },
-          },
-      yAxis: isHorizontal
-        ? {
-            type: 'category' as const,
-            name: wrappedCategoryAxisName,
-            inverse: true,
-            nameLocation: 'start',
-            nameTextStyle: {
-              fontSize: axisFontSize,
-              lineHeight: axisLineHeight,
-            },
-            axisLabel: {
-              fontSize: axisFontSize,
-              margin: 13,
-              width: Math.max(1, categoryLabelWidth),
-              lineHeight: axisLineHeight,
-              align: 'right',
-              formatter: categoryYAxisLabelConfig.formatter,
-            },
-            axisLine: { show: true, onZero: false },
-            axisTick: { show: true, alignWithLabel: true, length: 10 },
-          }
-        : {
-            name: wrappedValueAxisName,
-            axisLabel: {
-              fontSize: axisFontSize,
-              margin: 13,
-              formatter: (value: string | number) =>
-                resolvedNumberFormatter(Number(value)),
-            },
-            nameTextStyle: {
-              fontSize: axisFontSize,
-              lineHeight: axisLineHeight,
-            },
-            scale: false,
-            min: valueAxisMin,
-            max: (value) => getAdaptiveValueAxisMax(value, valueAxisZeroBased),
-            interval: valueAxisInterval,
-            ...valueAxisBreakOptions,
-            axisLine: {
-              show: true,
-              breakLine: false,
-            },
-            axisTick: { show: true, length: 10 },
-          },
-      legend: {
-        data: visibleLegendData,
-        ...(seriesType === 'bar' ? { icon: getBarLegendSymbol() } : {}),
-        orient: 'horizontal',
-        textStyle: {
-          overflow: 'break',
-        },
-      },
-      series,
-      tooltip: {
-        trigger: 'axis',
-        triggerOn: 'mousemove|click|mousewheel',
-        confine: true,
-        appendToBody: true,
-        className: styles.tooltip,
-        formatter: (params: unknown) =>
-          formatChartTooltip(
-            params,
-            dataset,
-            hoveredSeriesIndexRef.current,
-            isMediumOrSmallerScreen,
-            {
-              tooltipContent: styles.tooltipContent,
-              tooltipMarker: styles.tooltipMarker,
-              tooltipRow: styles.tooltipRow,
-              tooltipSeries: styles.tooltipSeries,
-              tooltipTitle: styles.tooltipTitle,
-            },
-            getTooltipSymbolSvg,
-            (point) => activeLineMarkerRef.current?.update(point), // Update the active line marker with the currently hovered tooltip point
-          ),
-      },
-    };
-  }, [
-    visibleLegendData,
-    dataset,
-    seriesType,
-    isHorizontal,
-    resolvedColors,
-    fallbackGridHeight,
-    xAxisLabelToLegendGap,
-    isSmallScreen,
-    chartTitle,
-    chartSourcePart1,
-    staticTitle,
-    wrappedCategoryAxisName,
-    wrappedValueAxisName,
-    axisFontSize,
-    axisLineHeight,
-    rotatedAxisLabelConfig,
-    categoryYAxisLabelConfig,
-    categoryLabelWidth,
-    resolvedNumberFormatter,
-    valueAxisMin,
-    valueAxisInterval,
-    valueAxisBreak,
-    isMediumOrSmallerScreen,
-    valueAxisZeroBased,
-    getTooltipSymbolSvg,
-  ]);
+    [
+      dataset,
+      seriesType,
+      isHorizontal,
+      isSmallScreen,
+      isMediumOrSmallerScreen,
+      resolvedColors,
+      visibleLegendData,
+      fallbackGridHeight,
+      xAxisLabelToLegendGap,
+      staticTitle,
+      wrappedCategoryAxisName,
+      wrappedValueAxisName,
+      axisFontSize,
+      axisLineHeight,
+      rotatedAxisLabelConfig,
+      categoryYAxisLabelConfig,
+      categoryLabelWidth,
+      resolvedNumberFormatter,
+      valueAxisMin,
+      valueAxisInterval,
+      valueAxisBreak,
+      valueAxisZeroBased,
+      formatTooltip,
+    ],
+  );
 
   const { divRef, chartRef, estimatedLegendHeight } = useEChartOption(
     option,
