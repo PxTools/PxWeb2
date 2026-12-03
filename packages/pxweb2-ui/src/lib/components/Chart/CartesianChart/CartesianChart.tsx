@@ -349,6 +349,7 @@ export function CartesianChart({
             axisLabel: isSmallScreen
               ? {
                   fontSize: axisFontSize,
+                  margin: 13,
                   rotate: 45,
                   interval: 0,
                   align: 'right',
@@ -364,6 +365,7 @@ export function CartesianChart({
                 }
               : {
                   fontSize: axisFontSize,
+                  margin: 13,
                   hideOverlap: true,
                   formatter: (value: string | number) =>
                     resolvedNumberFormatter(Number(value)),
@@ -376,7 +378,7 @@ export function CartesianChart({
             min: valueAxisMin,
             max: (value) => getAdaptiveValueAxisMax(value, valueAxisZeroBased),
             axisLine: { show: true },
-            axisTick: { show: true },
+            axisTick: { show: true, length: 10 },
           }
         : {
             type: 'category' as const,
@@ -390,6 +392,7 @@ export function CartesianChart({
             },
             axisLabel: {
               fontSize: axisFontSize,
+              margin: 13,
               rotate: 45,
               interval: 0,
               align: 'right',
@@ -404,7 +407,7 @@ export function CartesianChart({
               show: true,
               onZero: false,
             },
-            axisTick: { show: true, alignWithLabel: true },
+            axisTick: { show: true, alignWithLabel: true, length: 10 },
           },
       yAxis: isHorizontal
         ? {
@@ -418,18 +421,20 @@ export function CartesianChart({
             },
             axisLabel: {
               fontSize: axisFontSize,
+              margin: 13,
               width: Math.max(1, categoryLabelWidth),
               lineHeight: axisLineHeight,
               align: 'right',
               formatter: categoryYAxisLabelConfig.formatter,
             },
             axisLine: { show: true, onZero: false },
-            axisTick: { show: true, alignWithLabel: true },
+            axisTick: { show: true, alignWithLabel: true, length: 10 },
           }
         : {
             name: wrappedValueAxisName,
             axisLabel: {
               fontSize: axisFontSize,
+              margin: 13,
               formatter: (value: string | number) =>
                 resolvedNumberFormatter(Number(value)),
             },
@@ -446,7 +451,7 @@ export function CartesianChart({
               show: true,
               breakLine: false,
             },
-            axisTick: { show: true },
+            axisTick: { show: true, length: 10 },
           },
       legend: {
         data: visibleLegendData,
