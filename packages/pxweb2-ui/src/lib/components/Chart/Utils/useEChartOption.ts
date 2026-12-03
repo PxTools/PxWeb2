@@ -313,7 +313,7 @@ export function useEChartOption(
       const currentGridHeight = gridHeightRef.current;
       const grid = option.grid;
       let sizedOption = option;
-      
+
       // Determine the current grid height, either from the ref or the option itself.
       if (currentGridHeight !== undefined) {
         sizedOption = {
