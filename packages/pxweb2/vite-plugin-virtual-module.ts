@@ -2,7 +2,9 @@ import type { Plugin } from 'vite';
 import Ajv from 'ajv';
 import standaloneCode from 'ajv/dist/standalone';
 
-import * as configSchema from './src/app/util/config/config.schema.json';
+import configSchema from './src/app/util/config/config.schema.json' with {
+  type: 'json',
+};
 
 export function virtualModulePlugin(): Plugin {
   const virtualModuleId = 'virtual:schema-validator';
