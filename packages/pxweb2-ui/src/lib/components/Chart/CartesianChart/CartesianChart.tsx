@@ -534,7 +534,7 @@ export function CartesianChart({
     return () => {
       onChartReady?.(null);
     };
-  }, [chartRef, option, onChartReady, hasMultipleUnits]);
+  }, [chartRef, option, onChartReady, hasMultipleUnits]); // option and hasMultipleUnits are included to ensure the chart is updated when these change.
 
   useEffect(() => {
     // ECharts creates the chart after the component renders. There is nothing
