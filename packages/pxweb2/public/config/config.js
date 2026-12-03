@@ -39,6 +39,7 @@ globalThis.PxWeb2Config = {
     en: '', // Set to your English homepage URL
   },
   features: {
+    // NOTE: charts are still under development and should be considered experimental. Use at your own risk.
     chartEnabled: true,
   },
 };
