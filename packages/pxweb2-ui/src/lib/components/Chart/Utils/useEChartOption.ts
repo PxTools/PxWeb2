@@ -312,20 +312,20 @@ export function useEChartOption(
     const applyOption = () => {
       const currentGridHeight = gridHeightRef.current;
       const grid = option.grid;
+      let sizedOption = option;
       // Determine the current grid height, either from the ref or the option itself.
-      const sizedOption =
-        currentGridHeight === undefined
-          ? option
-          : {
-              ...option,
-              // Override the grid height with the current grid height from the ref.
-              // Handle both array and single object grid configurations.
-              grid: Array.isArray(grid)
-                ? grid.map((item, index) =>
-                    index === 0 ? { ...item, height: currentGridHeight } : item,
-                  )
-                : { ...grid, height: currentGridHeight },
-            };
+      if (currentGridHeight !== undefined) {
+        sizedOption = {
+          ...option,
+          // Override the grid height with the current grid height from the ref.
+          // Handle both array and single object grid configurations.
+          grid: Array.isArray(grid)
+            ? grid.map((item, index) =>
+                index === 0 ? { ...item, height: currentGridHeight } : item,
+              )
+            : { ...grid, height: currentGridHeight },
+        };
+      }
       applyOptionWithWrappedTitle(
         chart,
         applyResponsiveLegend(chart, applyStyling(sizedOption)),
@@ -352,23 +352,27 @@ export function useEChartOption(
 
     const updateWidth = () => {
       const width = chartContainer.clientWidth;
+
       if (width > 0) {
         // Notify that chart width is updated so that its accorrding height (16:9 aspect ratio)
         // remains correctly applied.
         onWidthChange?.(width);
       }
     };
+
     let resizeFrame: number | null = null;
     const handleResize = () => {
       if (resizeFrame !== null) {
         return;
       }
+
       resizeFrame = requestAnimationFrame(() => {
         resizeFrame = null;
         updateWidth();
         legendLayout.handleResize();
       });
     };
+
     updateWidth();
 
     // Observe the chart container for size changes using the ResizeObserver API.
@@ -396,9 +400,11 @@ export function useEChartOption(
         legendLayout.handleFontLoading,
       );
       window.removeEventListener('resize', handleResize);
+
       if (resizeFrame !== null) {
         cancelAnimationFrame(resizeFrame);
       }
+
       chartRef.current = null;
       chart.dispose();
     };
