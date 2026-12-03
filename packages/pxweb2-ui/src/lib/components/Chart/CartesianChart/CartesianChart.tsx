@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as echarts from 'echarts';
 import cl from 'clsx';
 
@@ -22,6 +22,7 @@ import {
 import { useResponsivePixelsPerRem } from '../Utils/useResponsivePixelsPerRem';
 import { mapPxTableToChartDataset } from '../Utils/chartDataMapper';
 import {
+  calculateChartLayout,
   getAdaptiveValueAxisMin,
   getAdaptiveValueAxisMax,
   getAdaptiveValueAxisInterval,
@@ -38,21 +39,6 @@ import EmptyState from '../../EmptyState/EmptyState';
 import type { EmptyStateProps } from '../../EmptyState/EmptyState';
 import type { PxTable } from '../../../shared-types/pxTable';
 import type { ScreenSize } from '../../../types/screenSize';
-
-// Pixel gap between the x-axis labels and the chart legend.
-const X_AXIS_LABEL_TO_LEGEND_GAP = 16;
-// Pixel padding above the plot area.
-const TOP_CHART_PADDING = 36;
-// Height of plot area in pixels for different screen sizes.
-const CHART_PLOT_HEIGHT_PX: Record<ScreenSize, number> = {
-  xxlarge: 680,
-  xlarge: 542,
-  large: 528,
-  medium: 500,
-  small: 400,
-  xsmall: 300,
-};
-const MIN_HORIZONTAL_CATEGORY_ROW_HEIGHT_PX = 72;
 
 export type ChartInstance = echarts.EChartsType;
 
@@ -96,17 +82,48 @@ export function CartesianChart({
   getTooltipSymbolSvg,
 }: CartesianChartProps) {
   const [isLegendExpanded, setIsLegendExpanded] = useState(false);
+
+  // Chart dimensions state, including the chart width and the viewport height.
+  // Used to calculate the chart's layout and aspect ratio based on the available width and viewport height.
+  const [dimensions, setDimensions] = useState<{
+    chartWidth: number | null;
+    viewportHeight: number | null;
+  }>({ chartWidth: null, viewportHeight: null });
+
+  const { chartWidth, viewportHeight } = dimensions;
+
+  // Handle changes in the chart width and update the dimensions state accordingly.
+  const handleWidthChange = useCallback((chartWidth: number | null) => {
+    const newDimensions = {
+      chartWidth,
+      viewportHeight: typeof window === 'undefined' ? null : window.innerHeight,
+    };
+
+    setDimensions((previous) => {
+      if (
+        previous.chartWidth === newDimensions.chartWidth &&
+        previous.viewportHeight === newDimensions.viewportHeight
+      ) {
+        return previous;
+      }
+
+      return newDimensions;
+    });
+  }, []);
+
   // Stores the position of the chart series the user is currently hovering.
   // null means that no series has been selected yet. A ref is used because
   // this value is only needed by chart event handlers and the tooltip; changing
   // it should not cause the whole chart component to render again.
   const hoveredSeriesIndexRef = useRef<number | null>(null);
+
   // The tooltip formatter updates or clears this marker, which is created only
   // after ECharts is ready. A ref lets the formatter access the current marker
   // without triggering a React render.
   const activeLineMarkerRef = useRef<
     ReturnType<typeof createActiveLineMarker> | undefined
   >(undefined);
+
   const hasMultipleUnits = checkMultipleUnits(pxtable);
   const isHorizontal = seriesType === 'bar' && orientation === 'horizontal';
   const isMediumOrSmallerScreen =
@@ -224,30 +241,42 @@ export function CartesianChart({
       createCategoryYAxisLabelConfig(screenSize, axisFontSize, axisLineHeight),
     [axisFontSize, screenSize, axisLineHeight],
   );
-  const categoryLabels = dataset.source.map((row) => row.name);
-  const categoryLabelWidth =
-    categoryYAxisLabelConfig.estimateWidth(categoryLabels);
+  const categoryLabels = useMemo(
+    () => dataset.source.map((row) => row.name),
+    [dataset.source],
+  );
+  const categoryLabelWidth = useMemo(
+    () => categoryYAxisLabelConfig.estimateWidth(categoryLabels),
+    [categoryYAxisLabelConfig, categoryLabels],
+  );
+  const categoryLabelHeight = useMemo(
+    () =>
+      isHorizontal
+        ? categoryYAxisLabelConfig.estimateHeight(categoryLabels)
+        : rotatedAxisLabelConfig.estimateHeight(categoryLabels),
+    [
+      isHorizontal,
+      categoryYAxisLabelConfig,
+      rotatedAxisLabelConfig,
+      categoryLabels,
+    ],
+  );
+  const {
+    chartPlotHeightRem,
+    fallbackGridHeight,
+    gridHeight,
+    xAxisLabelsHeight,
+    xAxisLabelToLegendGap,
+  } = calculateChartLayout({
+    screenSize,
+    isHorizontal,
+    chartWidth,
+    viewportHeight,
+    categoryCount: dataset.source.length,
+    categoryLabelHeight,
+    pixelsPerRem,
+  });
 
-  const categoryLabelHeight = isHorizontal
-    ? categoryYAxisLabelConfig.estimateHeight(categoryLabels)
-    : rotatedAxisLabelConfig.estimateHeight(categoryLabels);
-  const xAxisLabelsHeight = isHorizontal
-    ? 0
-    : rotatedAxisLabelConfig.estimateHeight(categoryLabels);
-  const horizontalRowHeight = Math.max(
-    MIN_HORIZONTAL_CATEGORY_ROW_HEIGHT_PX,
-    categoryLabelHeight + 8,
-  );
-  const horizontalChartPlotHeightPx = Math.max(
-    CHART_PLOT_HEIGHT_PX[screenSize],
-    dataset.source.length * horizontalRowHeight +
-      TOP_CHART_PADDING +
-      X_AXIS_LABEL_TO_LEGEND_GAP,
-  );
-  const chartPlotHeightRem =
-    (isHorizontal
-      ? horizontalChartPlotHeightPx
-      : CHART_PLOT_HEIGHT_PX[screenSize]) / pixelsPerRem;
   // Bar charts with no negative values start at zero; a line-chart axis break
   // also requires a zero minimum. Otherwise, use the adaptive minimum so
   // negative values remain visible.
@@ -276,15 +305,6 @@ export function CartesianChart({
       }),
     ) as echarts.EChartsOption['series'];
 
-    const gridHeight = isHorizontal
-      ? horizontalChartPlotHeightPx -
-        TOP_CHART_PADDING -
-        X_AXIS_LABEL_TO_LEGEND_GAP
-      : CHART_PLOT_HEIGHT_PX[screenSize] -
-        TOP_CHART_PADDING -
-        X_AXIS_LABEL_TO_LEGEND_GAP +
-        xAxisLabelsHeight;
-
     const valueAxisBreakOptions = valueAxisBreak
       ? {
           breaks: [valueAxisBreak],
@@ -295,9 +315,10 @@ export function CartesianChart({
     return {
       ...buildDatasetOption(dataset),
       grid: {
-        top: TOP_CHART_PADDING,
-        height: gridHeight,
-        bottom: fallbackLegendHeight + X_AXIS_LABEL_TO_LEGEND_GAP,
+        top: 0,
+        // Initial grid height before any responsive adjustments are applied.
+        height: fallbackGridHeight,
+        bottom: fallbackLegendHeight + xAxisLabelToLegendGap,
         left: 0,
         right: 0,
         //'same' keeps axis labels inside the grid rect
@@ -466,8 +487,8 @@ export function CartesianChart({
     seriesType,
     isHorizontal,
     resolvedColors,
-    screenSize,
-    xAxisLabelsHeight,
+    fallbackGridHeight,
+    xAxisLabelToLegendGap,
     isSmallScreen,
     chartTitle,
     chartSourcePart1,
@@ -479,7 +500,6 @@ export function CartesianChart({
     rotatedAxisLabelConfig,
     categoryYAxisLabelConfig,
     categoryLabelWidth,
-    horizontalChartPlotHeightPx,
     resolvedNumberFormatter,
     valueAxisMin,
     valueAxisInterval,
@@ -492,6 +512,9 @@ export function CartesianChart({
   const { divRef, chartRef, estimatedLegendHeight } = useEChartOption(
     option,
     'svg',
+    !hasMultipleUnits,
+    handleWidthChange,
+    gridHeight,
   );
 
   const calculatedLegendHeight =
@@ -499,7 +522,7 @@ export function CartesianChart({
 
   const height =
     chartPlotHeightRem +
-    (xAxisLabelsHeight + X_AXIS_LABEL_TO_LEGEND_GAP + calculatedLegendHeight) /
+    (xAxisLabelsHeight + xAxisLabelToLegendGap + calculatedLegendHeight) /
       pixelsPerRem;
 
   // Run callback function to set reference  current chart Let the parent access the chart instance, then clear it when this effect reruns or unmounts.
@@ -511,7 +534,7 @@ export function CartesianChart({
     return () => {
       onChartReady?.(null);
     };
-  }, [chartRef, option, onChartReady]);
+  }, [chartRef, option, onChartReady, hasMultipleUnits]); // option and hasMultipleUnits are included to ensure the chart is updated when these change.
 
   useEffect(() => {
     // ECharts creates the chart after the component renders. There is nothing
@@ -686,8 +709,9 @@ export function CartesianChart({
     option,
     dataset,
     isMediumOrSmallerScreen,
-    seriesType,
     isHorizontal,
+    hasMultipleUnits,
+    seriesType,
   ]);
 
   return (
