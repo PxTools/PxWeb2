@@ -1,5 +1,30 @@
 # Changelog
 
+## [2.16.0](https://github.com/PxTools/PxWeb2/compare/v2.15.0...v2.16.0) (2026-12-04)
+
+
+### :sparkles: Features
+
+* Chart plot area height ([#1654](https://github.com/PxTools/PxWeb2/issues/1654)) ([57c9197](https://github.com/PxTools/PxWeb2/commit/57c9197a5fee72435eea2e7a2dd50457e2b0d573))
+* increase tick mark length and add margin to axis labels ([#1673](https://github.com/PxTools/PxWeb2/issues/1673)) ([dbeacf8](https://github.com/PxTools/PxWeb2/commit/dbeacf8ab5931b1eecc3e405dca7ed66872a6319))
+
+
+### :bug: Bug Fixes
+
+* correct capitalization in Norwegian horizontal barchart translation ([#1668](https://github.com/PxTools/PxWeb2/issues/1668)) ([f561ab0](https://github.com/PxTools/PxWeb2/commit/f561ab06001f7ab7e992318fda183b784694c0ab))
+* resolve Vite deprecation warnings by updating import paths and TypeScript configuration ([#1672](https://github.com/PxTools/PxWeb2/issues/1672)) ([e710c27](https://github.com/PxTools/PxWeb2/commit/e710c2770f55579dd2a64ab7a835a3b334bed2d0)), closes [#1437](https://github.com/PxTools/PxWeb2/issues/1437)
+
+
+### :building_construction: Build System and dependencies
+
+* **deps:** bump github/codeql-action/upload-sarif ([#1658](https://github.com/PxTools/PxWeb2/issues/1658)) ([301d496](https://github.com/PxTools/PxWeb2/commit/301d496abdbc7ba9c724db95bdc429cbbf6292d5))
+
+
+### :broom: Chores
+
+* update dependencies in package.json and package-lock.json ([#1671](https://github.com/PxTools/PxWeb2/issues/1671)) ([20e1d54](https://github.com/PxTools/PxWeb2/commit/20e1d5448337ebb0f626cdae097e28afd0e7aada))
+* Upgrade i18next to 27 and react i18next to 18 ([#1670](https://github.com/PxTools/PxWeb2/issues/1670)) ([a904f75](https://github.com/PxTools/PxWeb2/commit/a904f75d03a359003b40eb6b34345a569061ba1a))
+
 ## [2.15.0](https://github.com/PxTools/PxWeb2/compare/v2.14.0...v2.15.0) (2026-12-01)
 
 
