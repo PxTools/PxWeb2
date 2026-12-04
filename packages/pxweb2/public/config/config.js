@@ -40,6 +40,6 @@ globalThis.PxWeb2Config = {
   },
   features: {
     // NOTE: charts are still under development and should be considered experimental. Use at your own risk.
-    chartEnabled: true,
+    chartEnabled: false,
   },
 };
