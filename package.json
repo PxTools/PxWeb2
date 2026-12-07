@@ -31,7 +31,7 @@
     "react-virtuoso": "^4.18.24",
     "sass": "^1.108.2",
     "uuid": "^14.0.3",
-    "vite": "^8.3.8"
+    "vite": "^8.4.0"
   },
   "devDependencies": {
     "@rolldown/plugin-babel": "^0.3.1",
