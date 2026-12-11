@@ -75,7 +75,7 @@ jobs:
         run: npm run build-style-dictionary
 
       - name: Publish to Chromatic
-        uses: chromaui/action@5d18868345f53a8f61258ad393396c7e169100fd # v18.14.4
+        uses: chromaui/action@0a7067e5ffc663a631b14db505d8a94b26e1bf2f # v18.15.3
         with:
           projectToken: ${{ secrets.CHROMATIC_PROJECT_TOKEN }}
           skip: ${{ steps.changes.outputs.ui_changed != 'true' }}
