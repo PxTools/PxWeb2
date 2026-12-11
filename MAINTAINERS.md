@@ -105,10 +105,7 @@ To get started with contributing code, please follow these steps:
 
    > Your PR will have automatic deploys to Cloudflare Pages that can be used by the reviewers
 
-8. Reviewers will be automatically assigned from [CODEOWNERS](CODEOWNERS) to your PR and once approved by at least one reviewer you can continue with one of the following options
-   - Create a merge commit
-   - Squash and merge (recomended for most/smaller changes)
-   - Rebase and merge
+8. Reviewers will be automatically assigned from [CODEOWNERS](CODEOWNERS) to your PR. Once approved by at least one reviewer, merge it using squash-and-merge.
 
 > [!IMPORTANT]
 > We use [Automatically generated release notes](https://docs.github.com/en/repositories/releasing-projects-on-github/automatically-generated-release-notes)
@@ -178,9 +175,9 @@ Without approving and merging the generated release PR, there is no final releas
 Keep a linear history on main.
 This makes release-please easier to reason about and keeps changelog generation predictable.
 
-1. Prefer squash-and-merge or rebase-and-merge for PRs.
+1. Use squash-and-merge for every PR to keep main linear.
 2. Avoid unnecessary merge commits from outdated branches.
-3. Keep commit messages clean, because they are used to generate release notes.
+3. Keep commit messages clean and follow Conventional Commits, because they are used to generate release notes.
 
 ### How it is triggered
 
@@ -216,7 +213,7 @@ If commits do not follow this style, release-please may not create the expected 
 
 ### Maintainer checklist
 
-1. Ensure PR titles and commit messages are descriptive and follow conventional commits.
+1. Ensure PR titles use a Conventional Commit prefix and commit messages follow Conventional Commits.
 2. Confirm package.json version format is correct for the intended release type.
 3. Maintain a linear history on main when merging PRs.
 4. Verify workflow success in Actions before announcing the release.
