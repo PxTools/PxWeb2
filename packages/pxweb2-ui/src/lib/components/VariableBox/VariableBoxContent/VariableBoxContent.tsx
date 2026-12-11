@@ -508,11 +508,15 @@ export function VariableBoxContent({
           >
             <MixedCheckbox
               id={varId + uniqueId + 'mixedCheckbox'}
-              text={`${t(
-                search === ''
-                  ? 'presentation_page.side_menu.selection.variablebox.content.mixed_checkbox'
-                  : 'presentation_page.side_menu.selection.variablebox.content.mixed_checkbox_search',
-              )} (${searchedValues.length})`}
+              text={
+                debouncedSearch === ''
+                  ? t(
+                      'presentation_page.side_menu.selection.variablebox.content.mixed_checkbox',
+                    )
+                  : `${t(
+                      'presentation_page.side_menu.selection.variablebox.content.mixed_checkbox_search',
+                    )} (${searchedValues.length})`
+              }
               value={allValuesSelected}
               onChange={() =>
                 onChangeMixedCheckbox(varId, allValuesSelected, searchedValues)

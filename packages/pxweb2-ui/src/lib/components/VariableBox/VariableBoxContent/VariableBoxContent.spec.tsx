@@ -158,11 +158,13 @@ describe('With Virtuoso mock', () => {
   it('shows the number of matching values in the select-all checkbox', async () => {
     renderVariableBoxContentWithSearchValues();
 
-    expect(screen.getAllByRole('checkbox')[0]).toHaveTextContent('(7)');
+    expect(screen.getAllByRole('checkbox')[0]).not.toHaveTextContent('(7)');
 
     fireEvent.change(screen.getByRole('textbox'), {
       target: { value: 'pop*' },
     });
+
+    expect(screen.getAllByRole('checkbox')[0]).not.toHaveTextContent('(7)');
 
     await waitFor(() => {
       expect(screen.getAllByRole('checkbox')[0]).toHaveTextContent('(3)');
@@ -172,8 +174,11 @@ describe('With Virtuoso mock', () => {
       target: { value: '' },
     });
 
+    expect(screen.getAllByRole('checkbox')[0]).toHaveTextContent('(3)');
+
     await waitFor(() => {
-      expect(screen.getAllByRole('checkbox')[0]).toHaveTextContent('(7)');
+      expect(screen.getAllByRole('checkbox')).toHaveLength(8);
+      expect(screen.getAllByRole('checkbox')[0]).not.toHaveTextContent('(7)');
     });
   });
 
