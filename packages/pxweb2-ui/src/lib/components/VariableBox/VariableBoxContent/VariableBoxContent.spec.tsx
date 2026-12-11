@@ -155,6 +155,28 @@ function renderVirtuosoItems(
 }
 
 describe('With Virtuoso mock', () => {
+  it('shows the number of matching values in the select-all checkbox', async () => {
+    renderVariableBoxContentWithSearchValues();
+
+    expect(screen.getAllByRole('checkbox')[0]).toHaveTextContent('(7)');
+
+    fireEvent.change(screen.getByRole('textbox'), {
+      target: { value: 'pop*' },
+    });
+
+    await waitFor(() => {
+      expect(screen.getAllByRole('checkbox')[0]).toHaveTextContent('(3)');
+    });
+
+    fireEvent.change(screen.getByRole('textbox'), {
+      target: { value: '' },
+    });
+
+    await waitFor(() => {
+      expect(screen.getAllByRole('checkbox')[0]).toHaveTextContent('(7)');
+    });
+  });
+
   it('should set aria-labelledby to include codeListLabelId when codeLists are present', () => {
     render(
       <VariableBoxContent
