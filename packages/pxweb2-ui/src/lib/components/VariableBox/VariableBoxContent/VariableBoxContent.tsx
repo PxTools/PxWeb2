@@ -509,13 +509,13 @@ export function VariableBoxContent({
             <MixedCheckbox
               id={varId + uniqueId + 'mixedCheckbox'}
               text={
-                search === ''
+                debouncedSearch === ''
                   ? t(
                       'presentation_page.side_menu.selection.variablebox.content.mixed_checkbox',
                     )
-                  : t(
+                  : `${t(
                       'presentation_page.side_menu.selection.variablebox.content.mixed_checkbox_search',
-                    )
+                    )} (${searchedValues.length})`
               }
               value={allValuesSelected}
               onChange={() =>
