@@ -286,8 +286,6 @@ export function Presentation({
       } else {
         tableData.pivotToDesktop();
       }
-    } else {
-      tableData.pivotToChart();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isMobile]);

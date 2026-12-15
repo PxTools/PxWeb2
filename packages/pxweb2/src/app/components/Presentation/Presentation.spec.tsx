@@ -295,7 +295,7 @@ describe('Presentation', () => {
   });
 
   it.each(['linechart', 'barchart', 'horizontalbarchart'])(
-    'pivots the %s view to chart when the screen size changes',
+    'preserves the %s chart pivot when the screen size changes',
     (view) => {
       const { rerender } = renderPresentation(undefined, `/?view=${view}`);
       mockPivotToChart.mockClear();
@@ -311,7 +311,7 @@ describe('Presentation', () => {
         </MemoryRouter>,
       );
 
-      expect(mockPivotToChart).toHaveBeenCalledTimes(1);
+      expect(mockPivotToChart).not.toHaveBeenCalled();
     },
   );
 

@@ -31,7 +31,6 @@ import {
   initStubAndHeadingDesktop,
   initStubAndHeadingMobile,
   initStubAndHeadingChart,
-  getChartStubVariableId,
   isNewTableOrLanguage,
 } from './TableDataProviderUtils';
 import { problemMessage } from '../util/problemMessage';
@@ -332,9 +331,8 @@ const TableDataProvider: React.FC<TableDataProviderProps> = ({ children }) => {
         return;
       }
 
-      // Variable changes can make the chart axis or series order stale; refresh it only in chart mode.
       const chartOrders =
-        dataViewMode === DataViewModeType.Chart
+        dataViewMode === DataViewModeType.Chart && preserveChartPivot
           ? initializeStubAndHeadingChart(pxTable, preserveChartPivot)
           : undefined;
       const orders = reconcileVariableOrders(
@@ -412,6 +410,7 @@ const TableDataProvider: React.FC<TableDataProviderProps> = ({ children }) => {
 
       initializeStubAndHeading(pxTable, dataViewMode, i18n.language, true);
       setData(pxTable);
+      setDataViewMode(dataViewMode);
 
       // Store as accumulated data
       setAccumulatedData(structuredClone(pxTable));
@@ -861,26 +860,6 @@ const TableDataProvider: React.FC<TableDataProviderProps> = ({ children }) => {
     [stubDesktop, headingDesktop],
   );
 
-  // Check if the chart needs to be re-initialized.
-  // If the stubChart is empty or has more than one variable, or if the variable in the stubChart
-  // does not match the variable in the pxTable, then re-initialize the chart.
-  // This can happen when the user makes changes in the variable selection, such as adding or
-  // removing variables and values.
-  const checkIfChartNeedsReInitialize = React.useCallback(
-    (pxTable: PxTable): boolean => {
-      if (stubChart.length === 0 || stubChart.length > 1) {
-        return true;
-      }
-
-      if (getChartStubVariableId(pxTable) !== stubChart[0]) {
-        return true;
-      }
-
-      return false;
-    },
-    [stubChart],
-  );
-
   /**
    * Adjusts the table for chart layout.
    *
@@ -888,21 +867,9 @@ const TableDataProvider: React.FC<TableDataProviderProps> = ({ children }) => {
    */
   const pivotForChart = React.useCallback(
     (pxTable: PxTable) => {
-      if (checkIfChartNeedsReInitialize(pxTable)) {
-        const { stubOrderChart, headingOrderChart } =
-          initializeStubAndHeadingChart(pxTable);
-
-        pivotTable(pxTable, stubOrderChart, headingOrderChart);
-      } else {
-        pivotTable(pxTable, stubChart, headingChart);
-      }
+      pivotTable(pxTable, stubChart, headingChart);
     },
-    [
-      checkIfChartNeedsReInitialize,
-      initializeStubAndHeadingChart,
-      stubChart,
-      headingChart,
-    ],
+    [stubChart, headingChart],
   );
 
   /**
@@ -1285,12 +1252,14 @@ const TableDataProvider: React.FC<TableDataProviderProps> = ({ children }) => {
       const tmpTable = structuredClone(data);
 
       if (tmpTable !== undefined) {
-        pivotForChart(tmpTable);
+        const { stubOrderChart, headingOrderChart } =
+          initializeStubAndHeadingChart(tmpTable);
+        pivotTable(tmpTable, stubOrderChart, headingOrderChart);
         setData(tmpTable);
         setDataViewMode(DataViewModeType.Chart);
       }
     }
-  }, [data, pivotForChart]);
+  }, [data, initializeStubAndHeadingChart]);
 
   /**
    * Builds the table title parts based on the current table data and metadata.
