@@ -45,7 +45,8 @@ doctor-storybook.log
 storybook-migration-summary.md
 
 # Style dictionary
-theme/variables.css
+/packages/pxweb2/public/theme/variables.css
+/packages/pxweb2-ui/style-dictionary/src/custom_theme.json
 
 vite.config.*.timestamp*
 *storybook.log
