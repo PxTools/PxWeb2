@@ -22,15 +22,15 @@
     "@pxweb2/pxweb2-ui": "^0.0.1",
     "lodash": "^4.18.1",
     "motion": "^14.14.0",
-    "react-router": "^8.5.2"
+    "react-router": "^8.5.3"
   },
   "devDependencies": {
     "@testing-library/react": "^16.3.3",
     "ajv": "^8.18.0",
-    "concurrently": "^10.0.7",
-    "html-validate": "^11.21.1",
+    "concurrently": "^10.1.0",
+    "html-validate": "^11.24.0",
     "husky": "^9.1.7",
-    "playwright": "^1.65.1",
+    "playwright": "^1.65.2",
     "vite-plugin-babel": "^1.7.3",
     "vitest": "^5.0.1"
   }
