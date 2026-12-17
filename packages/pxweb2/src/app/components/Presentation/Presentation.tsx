@@ -347,7 +347,7 @@ export function Presentation({
   function fetchTableDataIfAllowed() {
     if (variables.isMatrixSizeAllowed) {
       const dataViewMode = getDataViewMode(viewMode, isMobile);
-      tableData.fetchTableData(tableId, i18n, dataViewMode);
+      tableData.fetchTableData(tableId, i18n, dataViewMode, false);
     } else {
       // fade table and give warning
       setIsFadingTable(true);

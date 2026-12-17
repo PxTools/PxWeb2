@@ -31,6 +31,7 @@ import {
   initStubAndHeadingDesktop,
   initStubAndHeadingMobile,
   initStubAndHeadingChart,
+  getChartStubVariableId,
   isNewTableOrLanguage,
 } from './TableDataProviderUtils';
 import { problemMessage } from '../util/problemMessage';
@@ -45,6 +46,7 @@ export interface TableDataContextType {
     tableId: string,
     i18n: i18n,
     dataViewMode: DataViewModeType,
+    preservePivot: boolean,
   ) => void;
   fetchSavedQuery: (
     queryId: string,
@@ -836,6 +838,26 @@ const TableDataProvider: React.FC<TableDataProviderProps> = ({ children }) => {
     [accumulatedData, updateCube, getDimensionsMap],
   );
 
+  // Check if the chart needs to be re-initialized.
+  // If the stubChart is empty or has more than one variable, or if the variable in the stubChart
+  // does not match the variable in the pxTable, then re-initialize the chart.
+  // This can happen when the user makes changes in the variable selection, such as adding or
+  // removing variables and values.
+  const checkIfChartNeedsReInitialize = React.useCallback(
+    (pxTable: PxTable): boolean => {
+      if (stubChart.length === 0 || stubChart.length > 1) {
+        return true;
+      }
+
+      if (getChartStubVariableId(pxTable) !== stubChart[0]) {
+        return true;
+      }
+
+      return false;
+    },
+    [stubChart],
+  );
+
   /**
    * Adjusts the table for mobile layout.
    *
@@ -864,12 +886,25 @@ const TableDataProvider: React.FC<TableDataProviderProps> = ({ children }) => {
    * Adjusts the table for chart layout.
    *
    * @param {PxTable} pxTable - The table to be pivoted.
+   * @param {boolean} preservePivot - Whether to preserve the existing pivot configuration.
    */
   const pivotForChart = React.useCallback(
-    (pxTable: PxTable) => {
-      pivotTable(pxTable, stubChart, headingChart);
+    (pxTable: PxTable, preservePivot: boolean = false) => {
+      if (!preservePivot && checkIfChartNeedsReInitialize(pxTable)) {
+        const { stubOrderChart, headingOrderChart } =
+          initializeStubAndHeadingChart(pxTable);
+
+        pivotTable(pxTable, stubOrderChart, headingOrderChart);
+      } else {
+        pivotTable(pxTable, stubChart, headingChart);
+      }
     },
-    [stubChart, headingChart],
+    [
+      checkIfChartNeedsReInitialize,
+      initializeStubAndHeadingChart,
+      stubChart,
+      headingChart,
+    ],
   );
 
   /**
@@ -879,6 +914,7 @@ const TableDataProvider: React.FC<TableDataProviderProps> = ({ children }) => {
    * @param i18n - The i18n object for handling langauages
    * @param dataViewMode - The current data view mode (e.g., mobile, desktop, chart).
    * @param variablesSelection - User selection of variables and their values.
+   * @param {boolean} preservePivot - Whether to preserve the existing pivot configuration.
    */
   const fetchWithValidAccData = React.useCallback(
     async (
@@ -886,6 +922,7 @@ const TableDataProvider: React.FC<TableDataProviderProps> = ({ children }) => {
       i18n: i18n,
       dataViewMode: DataViewModeType,
       variablesSelection: VariablesSelection,
+      preservePivot: boolean = false,
     ) => {
       // Check if all data and metadata asked for by the user is already loaded from earlier API-calls
 
@@ -902,7 +939,7 @@ const TableDataProvider: React.FC<TableDataProviderProps> = ({ children }) => {
           } else if (dataViewMode === DataViewModeType.DesktopTable) {
             pivotForDesktop(pxTable);
           } else if (dataViewMode === DataViewModeType.Chart) {
-            pivotForChart(pxTable);
+            pivotForChart(pxTable, preservePivot);
           }
           setData(pxTable);
           return;
@@ -953,7 +990,7 @@ const TableDataProvider: React.FC<TableDataProviderProps> = ({ children }) => {
       } else if (dataViewMode === DataViewModeType.DesktopTable) {
         pivotForDesktop(pxTable);
       } else if (dataViewMode === DataViewModeType.Chart) {
-        pivotForChart(pxTable);
+        pivotForChart(pxTable, preservePivot);
       }
 
       setData(pxTable);
@@ -1080,9 +1117,15 @@ const TableDataProvider: React.FC<TableDataProviderProps> = ({ children }) => {
    * @param tableId - The id of the table to fetch data for.
    * @param i18n - The i18n object for handling langauages
    * @param dataViewMode - The current data view mode (e.g., mobile, desktop, chart).
+   * @param preservePivot - Whether to preserve the existing pivot configuration.
    */
   const fetchTableData = React.useCallback(
-    async (tableId: string, i18n: i18n, dataViewMode: DataViewModeType) => {
+    async (
+      tableId: string,
+      i18n: i18n,
+      dataViewMode: DataViewModeType,
+      preservePivot: boolean = false,
+    ) => {
       try {
         const selections: Array<VariableSelection> = [];
 
@@ -1123,6 +1166,7 @@ const TableDataProvider: React.FC<TableDataProviderProps> = ({ children }) => {
             i18n,
             dataViewMode,
             variablesSelection,
+            preservePivot,
           );
         } else {
           // We do not have valid accumulated data in the data cube, so we need to fetch
