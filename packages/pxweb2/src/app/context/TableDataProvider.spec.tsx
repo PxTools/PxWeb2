@@ -198,6 +198,29 @@ function createPxTable(): PxTable {
   };
 }
 
+describe('TableDataProvider explicit chart pivot state', () => {
+  it('shares and resets the explicit chart pivot flag', () => {
+    let context: TableDataContextType | undefined;
+
+    function Consumer() {
+      context = React.useContext(TableDataContext);
+      return null;
+    }
+
+    render(
+      <TableDataProvider>
+        <Consumer />
+      </TableDataProvider>,
+    );
+
+    expect(context!.hasExplicitChartPivot).toBe(false);
+    act(() => context!.setHasExplicitChartPivot(true));
+    expect(context!.hasExplicitChartPivot).toBe(true);
+    act(() => context!.setHasExplicitChartPivot(false));
+    expect(context!.hasExplicitChartPivot).toBe(false);
+  });
+});
+
 describe('TableDataProvider initializeStubAndHeading callbacks', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -225,9 +248,58 @@ describe('TableDataProvider initializeStubAndHeading callbacks', () => {
     });
   });
 
-  it.each(['cached', 'merged', 'codelist', 'variable'])(
-    'preserves a manually selected chart pivot on a %s filter update',
-    async (refresh) => {
+  it.each([
+    { mode: DataViewModeType.Chart, action: 'auto' },
+    { mode: DataViewModeType.Chart, action: 'clockwise' },
+    { mode: DataViewModeType.Chart, action: 'manual' },
+    { mode: DataViewModeType.DesktopTable, action: 'auto' },
+    { mode: DataViewModeType.DesktopTable, action: 'clockwise' },
+    { mode: DataViewModeType.DesktopTable, action: 'manual' },
+  ])('tracks $action pivots only in chart mode', async ({ mode, action }) => {
+    vi.mocked(mapJsonStat2Response).mockReturnValue(createPxTable());
+    let context: TableDataContextType | undefined;
+
+    function Consumer() {
+      context = React.useContext(TableDataContext);
+      return null;
+    }
+
+    render(
+      <TableDataProvider>
+        <Consumer />
+      </TableDataProvider>,
+    );
+
+    await act(async () => {
+      context!.fetchSavedQuery(
+        'saved-query-id',
+        { language: 'en' } as i18n,
+        mode,
+      );
+    });
+
+    act(() => {
+      if (action === 'manual') {
+        context!.pivotManual(['desktopHeading'], ['desktopStub'], false);
+      } else {
+        context!.pivot(
+          action === 'auto' ? PivotType.Auto : PivotType.Clockwise,
+        );
+      }
+    });
+
+    expect(context!.hasExplicitChartPivot).toBe(
+      mode === DataViewModeType.Chart,
+    );
+  });
+
+  it.each(
+    ['cached', 'merged', 'codelist', 'variable'].flatMap((refresh) =>
+      ['auto', 'clockwise', 'manual'].map((action) => ({ refresh, action })),
+    ),
+  )(
+    'preserves a $action chart pivot on a $refresh filter update',
+    async ({ refresh, action }) => {
       const initialTable = createPxTable();
       const axis = initialTable.metadata.variables.find(
         (variable) => variable.id === 'chartStub',
@@ -251,6 +323,10 @@ describe('TableDataProvider initializeStubAndHeading callbacks', () => {
         '1': { '1': { value: 1 }, '2': { value: 2 } },
         '2': { '1': { value: 3 }, '2': { value: 4 } },
       };
+      if (action === 'auto') {
+        initialTable.stub = [series];
+        initialTable.heading = [axis];
+      }
 
       const updatedTable = structuredClone(initialTable);
       if (refresh === 'merged') {
@@ -319,10 +395,18 @@ describe('TableDataProvider initializeStubAndHeading callbacks', () => {
         );
       });
       act(() => {
-        context!.pivot(PivotType.Clockwise);
+        if (action === 'manual') {
+          context!.pivotManual([axis.id], [series.id], false);
+        } else {
+          context!.pivot(
+            action === 'auto' ? PivotType.Auto : PivotType.Clockwise,
+          );
+        }
       });
+      const expectedStub = action === 'auto' ? axis.id : series.id;
+      const expectedHeading = action === 'auto' ? series.id : axis.id;
       expect(context!.data!.stub.map((variable) => variable.id)).toEqual([
-        series.id,
+        expectedStub,
       ]);
 
       if (refresh === 'codelist') {
@@ -332,24 +416,182 @@ describe('TableDataProvider initializeStubAndHeading callbacks', () => {
       }
 
       await act(async () => {
-        context!.fetchTableData('table-id', language, DataViewModeType.Chart);
+        context!.fetchTableData(
+          'table-id',
+          language,
+          DataViewModeType.Chart,
+          true,
+        );
       });
       await waitFor(() => {
         expect(
           context!.data?.stub[0]?.values.map((value) => value.code),
-        ).toEqual(refresh === 'merged' ? ['1', '3'] : ['1']);
+        ).toEqual(
+          expectedStub === axis.id
+            ? ['1', '2']
+            : refresh === 'merged'
+              ? ['1', '3']
+              : ['1'],
+        );
       });
 
       expect(context!.data!.stub.map((variable) => variable.id)).toEqual([
-        series.id,
+        expectedStub,
       ]);
       expect(context!.data!.heading.map((variable) => variable.id)).toEqual(
-        refresh === 'variable' ? [axis.id, 'newVariable'] : [axis.id],
+        refresh === 'variable'
+          ? [expectedHeading, 'newVariable']
+          : [expectedHeading],
       );
       expect(TablesService.getTableDataByPost).toHaveBeenCalledTimes(
         refresh === 'cached' ? 0 : 1,
       );
       expect(initStubAndHeadingChart).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    { scenario: 'codelist', preservePivot: false, expectedStub: 'chartStub' },
+    { scenario: 'language', preservePivot: true, expectedStub: 'chartHeading' },
+    { scenario: 'new table', preservePivot: true, expectedStub: 'chartStub' },
+  ])(
+    'uses the correct chart orders for a $scenario refresh',
+    async ({ scenario, preservePivot, expectedStub }) => {
+      const initialTable = createPxTable();
+      const axis = initialTable.metadata.variables.find(
+        (variable) => variable.id === 'chartStub',
+      )!;
+      const series = initialTable.metadata.variables.find(
+        (variable) => variable.id === 'chartHeading',
+      )!;
+      axis.values = [
+        { code: '1', label: 'One' },
+        { code: '2', label: 'Two' },
+      ];
+      initialTable.metadata.variables = [axis, series];
+      initialTable.stub = [axis];
+      initialTable.heading = [series];
+
+      const updatedTable = structuredClone(initialTable);
+      if (scenario === 'language') {
+        updatedTable.metadata.language = 'fr';
+        updatedTable.metadata.variables.push({
+          id: 'newVariable',
+          label: 'New variable',
+          mandatory: false,
+          type: VartypeEnum.REGULAR_VARIABLE,
+          values: [{ code: '1', label: 'One' }],
+        });
+      } else if (scenario === 'new table') {
+        updatedTable.metadata.id = 'other-table';
+      }
+
+      vi.mocked(initStubAndHeadingDesktop).mockReturnValue({
+        stubOrderDesktop: [axis.id],
+        headingOrderDesktop: [series.id],
+      });
+      vi.mocked(initStubAndHeadingMobile).mockReturnValue({
+        stubOrderMobile: [axis.id, series.id],
+        headingOrderMobile: [],
+      });
+      vi.mocked(initStubAndHeadingChart).mockReturnValue({
+        stubOrderChart: [axis.id],
+        headingOrderChart: [series.id],
+      });
+      vi.mocked(mapJsonStat2Response)
+        .mockReturnValueOnce(initialTable)
+        .mockReturnValueOnce(updatedTable);
+      vi.mocked(TablesService.getTableDataByPost).mockResolvedValue(
+        'mock-data',
+      );
+      mockVariables.getUniqueIds.mockReturnValue([axis.id, series.id]);
+      mockVariables.getSelectedValuesByIdSorted.mockReturnValue(['1']);
+      if (scenario === 'codelist') {
+        mockVariables.getSelectedCodelistById.mockReturnValue('new-codelist');
+      }
+
+      let context: TableDataContextType | undefined;
+      function Consumer() {
+        context = React.useContext(TableDataContext);
+        return null;
+      }
+      render(
+        <TableDataProvider>
+          <Consumer />
+        </TableDataProvider>,
+      );
+      await act(async () => {
+        context!.fetchSavedQuery(
+          'saved-query-id',
+          { language: 'en' } as i18n,
+          DataViewModeType.Chart,
+        );
+      });
+      act(() => context!.pivotManual([axis.id], [series.id], false));
+      expect(context!.data!.stub.map((variable) => variable.id)).toEqual([
+        series.id,
+      ]);
+
+      await act(async () => {
+        context!.fetchTableData(
+          scenario === 'new table' ? 'other-table' : 'table-id',
+          { language: scenario === 'language' ? 'fr' : 'en' } as i18n,
+          DataViewModeType.Chart,
+          preservePivot,
+        );
+      });
+      await waitFor(() => {
+        expect(TablesService.getTableDataByPost).toHaveBeenCalledTimes(1);
+        expect(context!.data?.metadata.language).toBe(
+          scenario === 'language' ? 'fr' : 'en',
+        );
+        expect(context!.data?.metadata.id).toBe(
+          scenario === 'new table' ? 'other-table' : 'table-id',
+        );
+        expect(context!.data?.stub.map((variable) => variable.id)).toEqual([
+          expectedStub,
+        ]);
+      });
+      expect(context!.data!.heading.map((variable) => variable.id)).toEqual(
+        scenario === 'language'
+          ? [axis.id, 'newVariable']
+          : [expectedStub === axis.id ? series.id : axis.id],
+      );
+    },
+  );
+
+  it.each([
+    { isMobile: false, expectedStub: ['desktopStub'] },
+    { isMobile: true, expectedStub: ['mobileStub', 'desktopStub'] },
+  ])(
+    'keeps manual chart pivots separate from table orders (mobile: $isMobile)',
+    async ({ isMobile, expectedStub }) => {
+      vi.mocked(mapJsonStat2Response).mockReturnValue(createPxTable());
+      let context: TableDataContextType | undefined;
+      function Consumer() {
+        context = React.useContext(TableDataContext);
+        return null;
+      }
+      render(
+        <TableDataProvider>
+          <Consumer />
+        </TableDataProvider>,
+      );
+      await act(async () => {
+        context!.fetchSavedQuery(
+          'saved-query-id',
+          { language: 'en' } as i18n,
+          DataViewModeType.Chart,
+        );
+      });
+      act(() =>
+        context!.pivotManual(['desktopStub'], ['desktopHeading'], isMobile),
+      );
+      act(() => context!.pivotToTable(isMobile));
+
+      expect(context!.data!.stub.map((variable) => variable.id)).toEqual(
+        expectedStub,
+      );
     },
   );
 
@@ -426,7 +668,12 @@ describe('TableDataProvider initializeStubAndHeading callbacks', () => {
       act(() => context!.pivot(PivotType.Clockwise));
 
       await act(async () => {
-        context!.fetchTableData('table-id', language, DataViewModeType.Chart);
+        context!.fetchTableData(
+          'table-id',
+          language,
+          DataViewModeType.Chart,
+          true,
+        );
       });
       await waitFor(() => {
         expect(context!.data?.metadata.variables).toHaveLength(2);
@@ -440,7 +687,12 @@ describe('TableDataProvider initializeStubAndHeading callbacks', () => {
 
       mockVariables.getUniqueIds.mockReturnValue(variables.map((v) => v.id));
       await act(async () => {
-        context!.fetchTableData('table-id', language, DataViewModeType.Chart);
+        context!.fetchTableData(
+          'table-id',
+          language,
+          DataViewModeType.Chart,
+          true,
+        );
       });
       await waitFor(() => {
         expect(context!.data?.metadata.variables).toHaveLength(3);
@@ -530,7 +782,12 @@ describe('TableDataProvider initializeStubAndHeading callbacks', () => {
     ]);
 
     await act(async () => {
-      context!.fetchTableData('table-id', language, DataViewModeType.Chart);
+      context!.fetchTableData(
+        'table-id',
+        language,
+        DataViewModeType.Chart,
+        true,
+      );
     });
     await waitFor(() => {
       expect(context!.data?.metadata.variables).toHaveLength(2);
@@ -551,7 +808,12 @@ describe('TableDataProvider initializeStubAndHeading callbacks', () => {
       id === year.id ? ['2023'] : ['population'],
     );
     await act(async () => {
-      context!.fetchTableData('table-id', language, DataViewModeType.Chart);
+      context!.fetchTableData(
+        'table-id',
+        language,
+        DataViewModeType.Chart,
+        true,
+      );
     });
     await waitFor(() => {
       expect(context!.data?.stub[0]?.values).toHaveLength(1);
