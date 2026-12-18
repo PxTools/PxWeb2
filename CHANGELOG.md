@@ -1,5 +1,42 @@
 # Changelog
 
+## [2.16.0](https://github.com/PxTools/PxWeb2/compare/v2.15.0...v2.16.0) (2026-12-18)
+
+
+### :sparkles: Features
+
+* Chart plot area height ([#1654](https://github.com/PxTools/PxWeb2/issues/1654)) ([57c9197](https://github.com/PxTools/PxWeb2/commit/57c9197a5fee72435eea2e7a2dd50457e2b0d573))
+* display the number of matching values in the variable search box ([#1683](https://github.com/PxTools/PxWeb2/issues/1683)) ([a751338](https://github.com/PxTools/PxWeb2/commit/a751338ed30bc9097d32c1e4b5ac1105dc2df496))
+* increase tick mark length and add margin to axis labels ([#1673](https://github.com/PxTools/PxWeb2/issues/1673)) ([dbeacf8](https://github.com/PxTools/PxWeb2/commit/dbeacf8ab5931b1eecc3e405dca7ed66872a6319))
+
+
+### :bug: Bug Fixes
+
+* correct capitalization in Norwegian horizontal barchart translation ([#1668](https://github.com/PxTools/PxWeb2/issues/1668)) ([f561ab0](https://github.com/PxTools/PxWeb2/commit/f561ab06001f7ab7e992318fda183b784694c0ab))
+* resolve Vite deprecation warnings by updating import paths and TypeScript configuration ([#1672](https://github.com/PxTools/PxWeb2/issues/1672)) ([e710c27](https://github.com/PxTools/PxWeb2/commit/e710c2770f55579dd2a64ab7a835a3b334bed2d0)), closes [#1437](https://github.com/PxTools/PxWeb2/issues/1437)
+* Use border token for Radio and CheckCircle borders ([4b2ce0f](https://github.com/PxTools/PxWeb2/commit/4b2ce0f76107169a84ed4218cc198c2faabe7b0b))
+
+
+### :building_construction: Build System and dependencies
+
+* **deps:** bump actions/setup-node from 7.1.0 to 7.2.0 ([#1685](https://github.com/PxTools/PxWeb2/issues/1685)) ([e3700ae](https://github.com/PxTools/PxWeb2/commit/e3700ae299523da752c69421a5448748fccfd658))
+* **deps:** bump chromaui/action from 18.14.4 to 18.17.0 ([#1684](https://github.com/PxTools/PxWeb2/issues/1684)) ([4aa3d90](https://github.com/PxTools/PxWeb2/commit/4aa3d903bf3f72f95516ea00f0bfdd669b87438a))
+* **deps:** bump github/codeql-action/upload-sarif ([#1658](https://github.com/PxTools/PxWeb2/issues/1658)) ([301d496](https://github.com/PxTools/PxWeb2/commit/301d496abdbc7ba9c724db95bdc429cbbf6292d5))
+* **deps:** bump github/codeql-action/upload-sarif ([#1675](https://github.com/PxTools/PxWeb2/issues/1675)) ([4cfcc6a](https://github.com/PxTools/PxWeb2/commit/4cfcc6a400cbad6b1e3257db62de32e46fbfb5f5))
+* **deps:** bump nginx/nginx-unprivileged ([#1693](https://github.com/PxTools/PxWeb2/issues/1693)) ([8ff8ccb](https://github.com/PxTools/PxWeb2/commit/8ff8ccb8460852e76f8c5d7a60563abb6451ecc6))
+* **deps:** bump node from 26.13.0-slim to 26.14.0-slim ([#1686](https://github.com/PxTools/PxWeb2/issues/1686)) ([0914eea](https://github.com/PxTools/PxWeb2/commit/0914eea7a5b5da3b0bd453cc91302ccf4a294af0))
+* **deps:** bump SonarSource/sonarqube-scan-action from 8.5.0 to 8.5.1 ([#1674](https://github.com/PxTools/PxWeb2/issues/1674)) ([6d3ef6e](https://github.com/PxTools/PxWeb2/commit/6d3ef6ee1bcb957501ff4d85f9a5fe0a49fffedd))
+
+
+### :broom: Chores
+
+* Update all proejct non-major dependencies ([#1692](https://github.com/PxTools/PxWeb2/issues/1692)) ([df869d0](https://github.com/PxTools/PxWeb2/commit/df869d0a4186fc043c162dc1d887c76a3227083d))
+* update dependencies in package.json and package-lock.json ([#1671](https://github.com/PxTools/PxWeb2/issues/1671)) ([20e1d54](https://github.com/PxTools/PxWeb2/commit/20e1d5448337ebb0f626cdae097e28afd0e7aada))
+* Update storybook and all non-major project dependencies ([#1682](https://github.com/PxTools/PxWeb2/issues/1682)) ([777f872](https://github.com/PxTools/PxWeb2/commit/777f872e384c9dc80c4b4746b203a7495dad645e))
+* Upgrade i18next to 27 and react i18next to 18 ([#1670](https://github.com/PxTools/PxWeb2/issues/1670)) ([a904f75](https://github.com/PxTools/PxWeb2/commit/a904f75d03a359003b40eb6b34345a569061ba1a))
+* Upgrade motion from v14 to v15 ([#1705](https://github.com/PxTools/PxWeb2/issues/1705)) ([e5c7ec5](https://github.com/PxTools/PxWeb2/commit/e5c7ec5655b0700e82664508b77e8b28ae50f654))
+* Upgrade Node image to 26.15.1 ([#1706](https://github.com/PxTools/PxWeb2/issues/1706)) ([399c3f2](https://github.com/PxTools/PxWeb2/commit/399c3f2f81a3bebc22fb5607de90b82a887a7509))
+
 ## [2.15.0](https://github.com/PxTools/PxWeb2/compare/v2.14.0...v2.15.0) (2026-12-01)
 
 
