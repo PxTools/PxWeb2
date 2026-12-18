@@ -199,6 +199,38 @@ describe('DrawerView', () => {
     expect(mockPivotToTable).not.toHaveBeenCalled();
   });
 
+  it('pivots when switching between chart types', async () => {
+    renderWithProviders(
+      <MemoryRouter initialEntries={['/?view=barchart']}>
+        <DrawerView />
+      </MemoryRouter>,
+    );
+
+    await userEvent.setup().click(
+      screen.getByRole('button', {
+        name: 'presentation_page.side_menu.view.linechart.title',
+      }),
+    );
+
+    expect(mockPivotToChart).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not repivot when selecting the current chart type', async () => {
+    renderWithProviders(
+      <MemoryRouter initialEntries={['/?view=linechart']}>
+        <DrawerView />
+      </MemoryRouter>,
+    );
+
+    await userEvent.setup().click(
+      screen.getByRole('button', {
+        name: 'presentation_page.side_menu.view.linechart.title',
+      }),
+    );
+
+    expect(mockPivotToChart).not.toHaveBeenCalled();
+  });
+
   it('sets correct toggleState from search param view=linechart', () => {
     renderWithProviders(
       <MemoryRouter initialEntries={['/?view=linechart']}>

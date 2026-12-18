@@ -1,11 +1,21 @@
 import { fireEvent, render } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, useNavigate } from 'react-router';
 
 import Presentation from './Presentation';
 import classes from './Presentation.module.scss';
 import type { PxTable } from '@pxweb2/pxweb2-ui';
+import { DataViewModeType } from '../../context/DataViewModeType';
 
+const mockSetHasExplicitChartPivot = vi.hoisted(() => vi.fn());
+const mockFetchState = vi.hoisted(() => ({
+  hasExplicitChartPivot: false,
+  fetchTableData: vi.fn(),
+}));
+const mockSelection = vi.hoisted(() => ({
+  selectedVBValues: [] as { id: string; values: string[] }[],
+  getNumberOfSelectedValues: vi.fn(() => 0),
+}));
 const { table, mockLineChart, mockBarChart, mockT, mockApp, mockPivotToChart } =
   vi.hoisted(() => ({
     table: {
@@ -77,23 +87,21 @@ vi.mock('../../context/useTableData', () => {
     data: table,
     isFadingTable: false,
     setIsFadingTable: vi.fn(),
-    fetchTableData: vi.fn(),
     pivotToDesktop: vi.fn(),
     pivotToChart: mockPivotToChart,
+    setHasExplicitChartPivot: mockSetHasExplicitChartPivot,
     setChart: vi.fn(),
   };
-  return { default: () => tableData };
+  return { default: () => ({ ...tableData, ...mockFetchState }) };
 });
 vi.mock('../../context/useVariables', () => {
   const variables = {
     pxTableMetadata: table.metadata,
-    selectedVBValues: [],
     hasLoadedInitialSelection: true,
     isLoadingMetadata: false,
     isMatrixSizeAllowed: true,
-    getNumberOfSelectedValues: () => 0,
   };
-  return { default: () => variables };
+  return { default: () => ({ ...variables, ...mockSelection }) };
 });
 vi.mock('@uidotdev/usehooks', () => ({
   useDebounce: <T,>(value: T) => value,
@@ -198,6 +206,11 @@ describe('Presentation', () => {
     mockBarChart.mockClear();
     mockT.mockClear();
     mockPivotToChart.mockClear();
+    mockSetHasExplicitChartPivot.mockClear();
+    mockFetchState.hasExplicitChartPivot = false;
+    mockFetchState.fetchTableData.mockReset();
+    mockSelection.selectedVBValues = [];
+    mockSelection.getNumberOfSelectedValues.mockReset().mockReturnValue(0);
     mockApp.isMobile = false;
   });
 
@@ -205,6 +218,167 @@ describe('Presentation', () => {
     const { tableContainer, gradientContainer } = renderPresentation();
     expect(tableContainer).toBeInTheDocument();
     expect(gradientContainer).toBeInTheDocument();
+  });
+
+  it('resets the explicit chart pivot only when the view changes, including history navigation', () => {
+    function NavigationControls() {
+      const navigate = useNavigate();
+      return (
+        <>
+          <button onClick={() => navigate('?view=linechart&other=value')}>
+            Same view
+          </button>
+          <button onClick={() => navigate('?view=barchart')}>Bar chart</button>
+          <button onClick={() => navigate('?view=table')}>Table</button>
+          <button onClick={() => navigate(-1)}>Back</button>
+          <button onClick={() => navigate(1)}>Forward</button>
+        </>
+      );
+    }
+
+    const { getByText } = render(
+      <MemoryRouter initialEntries={['/?view=linechart']}>
+        <Presentation
+          selectedTabId="1"
+          isExpanded={false}
+          setIsExpanded={vi.fn()}
+        />
+        <NavigationControls />
+      </MemoryRouter>,
+    );
+
+    mockFetchState.fetchTableData.mockClear();
+    expect(mockSetHasExplicitChartPivot).not.toHaveBeenCalled();
+    fireEvent.click(getByText('Same view'));
+    expect(mockSetHasExplicitChartPivot).not.toHaveBeenCalled();
+
+    fireEvent.click(getByText('Bar chart'));
+    expect(mockSetHasExplicitChartPivot).toHaveBeenCalledTimes(1);
+    fireEvent.click(getByText('Table'));
+    expect(mockSetHasExplicitChartPivot).toHaveBeenCalledTimes(2);
+    fireEvent.click(getByText('Back'));
+    expect(mockSetHasExplicitChartPivot).toHaveBeenCalledTimes(3);
+    fireEvent.click(getByText('Forward'));
+    expect(mockSetHasExplicitChartPivot).toHaveBeenCalledTimes(4);
+    expect(mockSetHasExplicitChartPivot.mock.calls).toEqual([
+      [false],
+      [false],
+      [false],
+      [false],
+    ]);
+    expect(mockFetchState.fetchTableData).not.toHaveBeenCalled();
+  });
+
+  it('uses the current chart pivot and fetch callback only when the selection changes', () => {
+    mockSelection.getNumberOfSelectedValues.mockReturnValue(1);
+    const view = () => (
+      <MemoryRouter initialEntries={['/?view=linechart']}>
+        <Presentation
+          selectedTabId="1"
+          isExpanded={false}
+          setIsExpanded={vi.fn()}
+        />
+      </MemoryRouter>
+    );
+    const { rerender } = render(view());
+
+    mockSelection.selectedVBValues = [{ id: 'a', values: ['1'] }];
+    rerender(view());
+    expect(mockFetchState.fetchTableData).toHaveBeenLastCalledWith(
+      '1',
+      { language: 'en' },
+      DataViewModeType.Chart,
+      false,
+    );
+
+    mockFetchState.fetchTableData.mockClear();
+    mockFetchState.hasExplicitChartPivot = true;
+    const oldFetch = mockFetchState.fetchTableData;
+    mockFetchState.fetchTableData = vi.fn();
+    rerender(view());
+    expect(mockFetchState.fetchTableData).not.toHaveBeenCalled();
+
+    mockSelection.selectedVBValues = [{ id: 'a', values: ['2'] }];
+    rerender(view());
+    expect(mockFetchState.fetchTableData).toHaveBeenLastCalledWith(
+      '1',
+      { language: 'en' },
+      DataViewModeType.Chart,
+      true,
+    );
+    expect(oldFetch).not.toHaveBeenCalled();
+
+    mockSelection.selectedVBValues = [{ id: 'a', values: ['3'] }];
+    rerender(view());
+    expect(mockFetchState.fetchTableData).toHaveBeenLastCalledWith(
+      '1',
+      { language: 'en' },
+      DataViewModeType.Chart,
+      true,
+    );
+  });
+
+  it('does not preserve the previous pivot when the view and selection change together', () => {
+    mockSelection.getNumberOfSelectedValues.mockReturnValue(1);
+    mockFetchState.hasExplicitChartPivot = true;
+
+    function ChangeViewAndSelection() {
+      const navigate = useNavigate();
+      return (
+        <button
+          onClick={() => {
+            mockSelection.selectedVBValues = [{ id: 'a', values: ['1'] }];
+            navigate('?view=barchart');
+          }}
+        >
+          Change view and selection
+        </button>
+      );
+    }
+
+    const { getByText } = render(
+      <MemoryRouter initialEntries={['/?view=linechart']}>
+        <Presentation
+          selectedTabId="1"
+          isExpanded={false}
+          setIsExpanded={vi.fn()}
+        />
+        <ChangeViewAndSelection />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(getByText('Change view and selection'));
+    expect(mockFetchState.fetchTableData).toHaveBeenCalledTimes(1);
+    expect(mockFetchState.fetchTableData).toHaveBeenCalledWith(
+      '1',
+      { language: 'en' },
+      DataViewModeType.Chart,
+      false,
+    );
+  });
+
+  it('never preserves a chart pivot when fetching table data', () => {
+    mockSelection.getNumberOfSelectedValues.mockReturnValue(1);
+    mockFetchState.hasExplicitChartPivot = true;
+    const view = () => (
+      <MemoryRouter>
+        <Presentation
+          selectedTabId="1"
+          isExpanded={false}
+          setIsExpanded={vi.fn()}
+        />
+      </MemoryRouter>
+    );
+    const { rerender } = render(view());
+
+    mockSelection.selectedVBValues = [{ id: 'a', values: ['1'] }];
+    rerender(view());
+    expect(mockFetchState.fetchTableData).toHaveBeenCalledWith(
+      '1',
+      { language: 'en' },
+      DataViewModeType.DesktopTable,
+      false,
+    );
   });
 
   it('removes its resize listener on rerender and unmount', () => {
@@ -295,7 +469,7 @@ describe('Presentation', () => {
   });
 
   it.each(['linechart', 'barchart', 'horizontalbarchart'])(
-    'pivots the %s view to chart when the screen size changes',
+    'preserves the %s chart pivot when the screen size changes',
     (view) => {
       const { rerender } = renderPresentation(undefined, `/?view=${view}`);
       mockPivotToChart.mockClear();
@@ -311,7 +485,7 @@ describe('Presentation', () => {
         </MemoryRouter>,
       );
 
-      expect(mockPivotToChart).toHaveBeenCalledTimes(1);
+      expect(mockPivotToChart).not.toHaveBeenCalled();
     },
   );
 

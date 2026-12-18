@@ -16,6 +16,7 @@ interface MockActionItemProps {
 }
 
 const mockPivot = vi.fn();
+const mockPivotManual = vi.fn();
 
 function mockBuildTableTitle() {
   return {
@@ -44,8 +45,8 @@ function mockTranslate(
 }
 
 const mockTableData = {
-  stub: [{ name: 'variable1' }],
-  heading: [{ name: 'variable2' }],
+  stub: [{ id: 'variable1', name: 'variable1' }],
+  heading: [{ id: 'variable2', name: 'variable2' }],
 };
 
 // Mock dependencies
@@ -58,10 +59,36 @@ vi.mock('react-i18next', () => ({
 vi.mock('../../../context/useTableData', () => ({
   default: () => ({
     pivot: mockPivot,
+    pivotManual: mockPivotManual,
     setIsFadingTable: vi.fn(),
     data: mockTableData,
     buildTableTitle: mockBuildTableTitle,
   }),
+}));
+
+vi.mock('../../ManualPivoting/ManualPivoting', () => ({
+  default: ({
+    onClose,
+    headerVariables,
+    stubVariables,
+  }: {
+    onClose: (
+      updated: boolean,
+      headerItems: { id: string }[],
+      stubItems: { id: string }[],
+    ) => void;
+    headerVariables: { id: string }[];
+    stubVariables: { id: string }[];
+  }) => (
+    <>
+      <button onClick={() => onClose(true, headerVariables, stubVariables)}>
+        Confirm
+      </button>
+      <button onClick={() => onClose(false, headerVariables, stubVariables)}>
+        Cancel
+      </button>
+    </>
+  ),
 }));
 
 vi.mock('@pxweb2/pxweb2-ui', () => ({
@@ -136,6 +163,33 @@ describe('DrawerEdit', () => {
   it('has correct display name', () => {
     expect(DrawerEdit.displayName).toBe('DrawerEdit');
   });
+
+  it.each([
+    { button: 'Confirm', applied: true },
+    { button: 'Cancel', applied: false },
+  ])(
+    'applies a manual pivot only on confirmation: $button',
+    async ({ button, applied }) => {
+      render(<DrawerEdit />);
+      const user = userEvent.setup();
+      await user.click(
+        screen.getByText(
+          'presentation_page.side_menu.edit.customize.manual_pivoting.title',
+        ),
+      );
+      await user.click(screen.getByText(button));
+
+      if (applied) {
+        expect(mockPivotManual).toHaveBeenCalledWith(
+          ['variable2'],
+          ['variable1'],
+          false,
+        );
+      } else {
+        expect(mockPivotManual).not.toHaveBeenCalled();
+      }
+    },
+  );
 
   it('calls pivot with PivotType.Clockwise on its button click', async () => {
     render(<DrawerEdit />);

@@ -205,6 +205,9 @@ export function Presentation({
   const variablesChanged = useVariables();
   const [searchParams] = useSearchParams();
   const viewMode = getViewMode(searchParams, chartEnabled);
+  const previousViewMode = useRef(viewMode);
+  const preserveChartPivot = useRef(false);
+  const { setHasExplicitChartPivot } = tableData;
   const variables = useDebounce(useVariables(), 500);
   const {
     pxTableMetadata,
@@ -228,6 +231,16 @@ export function Presentation({
 
   const tableContainerRef = useRef<HTMLDivElement | null>(null);
   const gradientContainerRef = useRef<HTMLDivElement | null>(null);
+
+  useLayoutEffect(() => {
+    const viewChanged = previousViewMode.current !== viewMode;
+    preserveChartPivot.current =
+      !viewChanged && viewMode !== 'table' && tableData.hasExplicitChartPivot;
+    if (viewChanged) {
+      previousViewMode.current = viewMode;
+      setHasExplicitChartPivot(false);
+    }
+  }, [viewMode, tableData.hasExplicitChartPivot, setHasExplicitChartPivot]);
 
   useEffect(() => {
     const checkScrollAndGradient = () => {
@@ -286,13 +299,11 @@ export function Presentation({
       } else {
         tableData.pivotToDesktop();
       }
-    } else {
-      tableData.pivotToChart();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isMobile]);
 
-  const memoizedDataFetch = React.useCallback(() => {
+  useEffect(() => {
     const hasSelectedValues = variables.getNumberOfSelectedValues() > 0;
     const hasSelectedMandatoryVariables = pxTableMetadata?.variables
       .filter((variable) => variable.mandatory)
@@ -330,11 +341,9 @@ export function Presentation({
         setInitialRun(false);
       }
     }
+    // Fetch only when the table or debounced selection changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tableId, selectedVBValues]);
-
-  useEffect(() => {
-    memoizedDataFetch();
-  }, [memoizedDataFetch]);
 
   useEffect(() => {
     setIsFadingTable(true);
@@ -349,7 +358,12 @@ export function Presentation({
   function fetchTableDataIfAllowed() {
     if (variables.isMatrixSizeAllowed) {
       const dataViewMode = getDataViewMode(viewMode, isMobile);
-      tableData.fetchTableData(tableId, i18n, dataViewMode);
+      tableData.fetchTableData(
+        tableId,
+        i18n,
+        dataViewMode,
+        preserveChartPivot.current,
+      );
     } else {
       // fade table and give warning
       setIsFadingTable(true);

@@ -22,6 +22,9 @@ export function DrawerView() {
   const selectedViewMode = getViewMode(searchParams, chartEnabled);
 
   function setViewMode(viewMode: ViewMode) {
+    if (viewMode !== 'table' && viewMode !== selectedViewMode) {
+      pivotToChart();
+    }
     setSearchParams(getSearchParamsWithViewMode(searchParams, viewMode));
   }
 
@@ -49,7 +52,6 @@ export function DrawerView() {
               label={t('presentation_page.side_menu.view.barchart.title')}
               ariaLabel={t('presentation_page.side_menu.view.barchart.title')}
               onClick={() => {
-                pivotToChart();
                 setViewMode('barchart');
               }}
               toggleState={selectedViewMode === 'barchart'}
@@ -66,7 +68,6 @@ export function DrawerView() {
                 'presentation_page.side_menu.view.horizontal_barchart.title',
               )}
               onClick={() => {
-                pivotToChart();
                 setViewMode('horizontalbarchart');
               }}
               toggleState={selectedViewMode === 'horizontalbarchart'}
@@ -79,7 +80,6 @@ export function DrawerView() {
               label={t('presentation_page.side_menu.view.linechart.title')}
               ariaLabel={t('presentation_page.side_menu.view.linechart.title')}
               onClick={() => {
-                pivotToChart();
                 setViewMode('linechart');
               }}
               toggleState={selectedViewMode === 'linechart'}
