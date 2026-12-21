@@ -349,7 +349,8 @@ export function getOrdersForMode(
 /**
  * Reconciles the saved stub and heading orders with the variables in the current table.
  * Removed variable IDs are filtered out, newly added variables are added to the relevant
- * default orders, and chart orders are refreshed when the active view is a chart.
+ * default orders, and supplied chart orders are applied when the active view is a chart.
+ * If removal empties the chart stub, a remaining variable is chosen for the axis.
  * The input orders are not mutated.
  *
  * @param pxTable - The table whose variable IDs define the current orders.
@@ -387,7 +388,7 @@ export function reconcileVariableOrders(
       )
     : { ...currentOrders };
 
-  // Chart mode recalculates its axis and series orders from the current table.
+  // Saved queries may supply their own chart axis and series orders.
   if (dataViewMode === DataViewModeType.Chart && chartOrders) {
     nextOrders.stubChart = chartOrders.stubOrderChart;
     nextOrders.headingChart = chartOrders.headingOrderChart;
@@ -413,7 +414,10 @@ export function reconcileVariableOrders(
       if (!stubMobile.includes(variable.id)) {
         stubMobile.push(variable.id);
       }
-      if (!headingChart.includes(variable.id)) {
+      if (
+        !nextOrders.stubChart.includes(variable.id) &&
+        !headingChart.includes(variable.id)
+      ) {
         headingChart.push(variable.id);
       }
     });
@@ -421,6 +425,22 @@ export function reconcileVariableOrders(
     nextOrders.stubDesktop = stubDesktop;
     nextOrders.stubMobile = stubMobile;
     nextOrders.headingChart = headingChart;
+  }
+
+  // Recovery step for chart settings. If the chart has no stub (x-axis) variable,
+  // and the previous settings refer to a variable that no longer exists, choose a
+  // valid fallback so the chart has an x-axis.
+  if (
+    dataViewMode === DataViewModeType.Chart &&
+    nextOrders.stubChart.length === 0 &&
+    currentOrders.stubChart.some((id) => !variableIdSet.has(id)) &&
+    pxTable.metadata.variables.some((variable) => variable.values.length > 0)
+  ) {
+    const stubVariableId = getChartStubVariableId(pxTable);
+    nextOrders.stubChart = [stubVariableId];
+    nextOrders.headingChart = nextOrders.headingChart.filter(
+      (id) => id !== stubVariableId,
+    );
   }
 
   return nextOrders;

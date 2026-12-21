@@ -564,6 +564,50 @@ describe('TableDataProviderUtils', () => {
       expect(currentOrders.stubDesktop).toEqual(['removed']);
       expect(currentOrders.headingChart).toEqual(['removed']);
     });
+
+    it('does not invent a chart axis when no variables remain', () => {
+      const currentOrders = {
+        stubDesktop: ['removed'],
+        headingDesktop: [],
+        stubMobile: ['removed'],
+        headingMobile: [],
+        stubChart: ['removed'],
+        headingChart: [],
+      };
+
+      const result = reconcileVariableOrders(
+        createBasePxTable(),
+        DataViewModeType.Chart,
+        currentOrders,
+      );
+
+      expect(result.stubChart).toEqual([]);
+      expect(result.headingChart).toEqual([]);
+    });
+
+    it('does not replace an intentionally empty chart stub on a value update', () => {
+      const pxTable = createBasePxTable();
+      pxTable.metadata.variables = [
+        createVariable('kept', VartypeEnum.REGULAR_VARIABLE, 2),
+      ];
+      const currentOrders = {
+        stubDesktop: ['kept'],
+        headingDesktop: [],
+        stubMobile: ['kept'],
+        headingMobile: [],
+        stubChart: [],
+        headingChart: ['kept'],
+      };
+
+      const result = reconcileVariableOrders(
+        pxTable,
+        DataViewModeType.Chart,
+        currentOrders,
+      );
+
+      expect(result.stubChart).toEqual([]);
+      expect(result.headingChart).toEqual(['kept']);
+    });
   });
 
   describe('getOrdersForMode', () => {
