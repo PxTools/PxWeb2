@@ -2,6 +2,7 @@ import type { ScreenSize } from '../../../types/screenSize';
 
 // Maximum vertical space, in pixels, allowed for rotated labels.
 const MAX_ROTATED_LABEL_HEIGHT = 265;
+const MAX_ROTATED_LABEL_LINES = 2;
 // Space held back for the axis and surrounding chart layout.
 const AXIS_LABEL_LAYOUT_RESERVE = 32;
 // Scales the x-axis label font size relative to the root pixel size.
@@ -221,9 +222,12 @@ export function createRotatedAxisLabelConfig(
   fontSize: number,
   lineHeight: number,
 ) {
-  const maxLineCount = Math.floor(
-    (MAX_ROTATED_LABEL_HEIGHT - AXIS_LABEL_LAYOUT_RESERVE) /
-      (lineHeight * Math.cos(LABEL_ROTATION_RADIANS)),
+  const maxLineCount = Math.min(
+    MAX_ROTATED_LABEL_LINES,
+    Math.floor(
+      (MAX_ROTATED_LABEL_HEIGHT - AXIS_LABEL_LAYOUT_RESERVE) /
+        (lineHeight * Math.cos(LABEL_ROTATION_RADIANS)),
+    ),
   );
   const formatter = (
     value: unknown,

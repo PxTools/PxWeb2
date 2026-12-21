@@ -138,27 +138,26 @@ describe('createRotatedXAxisLabelConfig', () => {
     expect(numberFormatter).toHaveBeenCalledTimes(2);
   });
 
-  it('wraps complete values only when their unwrapped extent exceeds the budget', () => {
+  it('truncates labels when wrapping them would exceed two lines', () => {
     const config = createXAxisConfig(16);
     const label = 'A'.repeat(150);
     const formattedLabel = config.formatter(label);
 
     expect(formattedLabel).toContain('\n');
-    expect(formattedLabel.replaceAll('\n', '')).toBe(label);
+    expect(formattedLabel.endsWith('...')).toBe(true);
+    expect(formattedLabel.replaceAll('\n', '').length).toBeLessThan(
+      label.length,
+    );
   });
 
-  it('truncates labels that exceed the wrapped height budget', () => {
+  it('truncates labels that exceed two wrapped lines', () => {
     const config = createXAxisConfig(16);
     const label = 'A'.repeat(2000);
     const formattedLabel = config.formatter(label);
-    const lineHeight = getAxisLineHeight(getAxisFontSize(16));
-    const maxLineCount = Math.floor(
-      (265 - 32) / (lineHeight * Math.cos(Math.PI / 4)),
-    );
 
     expect(formattedLabel).not.toBe('');
     expect(formattedLabel.endsWith('...')).toBe(true);
-    expect(formattedLabel.split('\n').length).toBeLessThanOrEqual(maxLineCount);
+    expect(formattedLabel.split('\n').length).toBeLessThanOrEqual(2);
     expect(formattedLabel.replaceAll('\n', '').length).toBeLessThan(
       label.length,
     );
