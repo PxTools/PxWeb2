@@ -744,9 +744,13 @@ const TableDataProvider: React.FC<TableDataProviderProps> = ({ children }) => {
    *
    * @param pxTable - PxTable containing the data and metadata from the new API-call.
    * @param diffVariablesSelection - Variables selection containing only the variables and values not already loaded in the accumulated data.
-   */
+   * @param variablesSelection - Variables selection containing all variables and values selected by the user.   */
   const mergeWithAccumulatedData = React.useCallback(
-    (pxTable: PxTable, diffVariablesSelection: VariablesSelection): void => {
+    (
+      pxTable: PxTable,
+      diffVariablesSelection: VariablesSelection,
+      variablesSelection: VariablesSelection,
+    ): void => {
       // Check that it is possible to merge the new data with the accumulated data. If more than one variable changed, it is not possible to merge.
       if (accumulatedData !== undefined) {
         // --- Merge metadata ---
@@ -772,6 +776,11 @@ const TableDataProvider: React.FC<TableDataProviderProps> = ({ children }) => {
               existingVariable?.values.map((v) => v.code),
             );
 
+            // Find the variable in variablesSelection that we are going to merge new values from
+            const selection = variablesSelection.selection.find(
+              (sel) => sel.variableCode === diffSelection.variableCode,
+            );
+
             // Find the variable in pxTable (from the new API call) that we are going to merge new values from
             const updatedVariable = pxTable.metadata.variables.find(
               (variable) => variable.id === diffSelection.variableCode,
@@ -780,8 +789,17 @@ const TableDataProvider: React.FC<TableDataProviderProps> = ({ children }) => {
             if (updatedVariable) {
               updatedVariable.forEach((value) => {
                 if (!existingValues.has(value.code)) {
-                  existingVariable?.values.push(structuredClone(value));
-                  existingValues.add(value.code);
+                  // It's a new value that we need to add to the existing variable!
+                  const newValue = structuredClone(value);
+
+                  // Values are assumed to be sorted in the right order in the VariablesProvider
+                  // Find the index where the new value should be inserted
+                  const valueIndex = selection?.valueCodes?.indexOf(value.code);
+                  if (valueIndex !== undefined && valueIndex !== -1) {
+                    existingVariable?.values.splice(valueIndex, 0, newValue);
+                  } else {
+                    existingVariable?.values.push(newValue);
+                  }
                 }
               });
             }
@@ -952,7 +970,11 @@ const TableDataProvider: React.FC<TableDataProviderProps> = ({ children }) => {
       );
 
       // Merge pxTable with accumulatedData
-      mergeWithAccumulatedData(pxTable, notLoadedVarSelection);
+      mergeWithAccumulatedData(
+        pxTable,
+        notLoadedVarSelection,
+        variablesSelection,
+      );
       const pxTableMerged =
         createPxTableFromAccumulatedData(variablesSelection);
       if (pxTableMerged) {
