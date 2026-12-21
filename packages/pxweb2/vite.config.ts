@@ -2,8 +2,8 @@ import { Plugin, defineConfig } from 'vite';
 import react, { reactCompilerPreset } from '@vitejs/plugin-react';
 import babel from '@rolldown/plugin-babel';
 import path from 'path';
-import { virtualModulePlugin } from './vite-plugin-virtual-module';
-import pkg from '../../package.json';
+import { virtualModulePlugin } from './vite-plugin-virtual-module.ts';
+import pkg from '../../package.json' with { type: 'json' };
 
 const buildNumber =
   process.env.BUILD_NUMBER ?? process.env.GITHUB_RUN_NUMBER ?? 'local';

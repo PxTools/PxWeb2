@@ -40,6 +40,7 @@ const initPromise = i18n
     supportedLngs: supportedLanguages,
     // Disable i18next debug logging to prevent noisy console output.
     debug: false,
+    returnEmptyString: true,
     interpolation: {
       escapeValue: false,
     },

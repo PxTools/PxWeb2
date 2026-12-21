@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  calculateChartLayout,
   checkMultipleUnits,
   getAdaptiveValueAxisMax,
   getAdaptiveValueAxisInterval,
@@ -12,6 +13,86 @@ import {
 import type { PxTable } from '../../../shared-types/pxTable';
 import type { Variable } from '../../../shared-types/variable';
 import { VartypeEnum } from '../../../shared-types/vartypeEnum';
+
+describe('calculateChartLayout', () => {
+  const input = {
+    screenSize: 'large' as const,
+    isHorizontal: false,
+    chartWidth: null,
+    viewportHeight: null,
+    categoryCount: 2,
+    categoryLabelHeight: 40,
+    pixelsPerRem: 16,
+  };
+
+  it('uses the screen-size fallback when dimensions are unavailable', () => {
+    expect(calculateChartLayout(input)).toEqual({
+      chartPlotHeightPx: 528,
+      chartPlotHeightRem: 33,
+      fallbackGridHeight: 552,
+      gridHeight: 552,
+      xAxisLabelsHeight: 40,
+      xAxisLabelToLegendGap: 16,
+    });
+  });
+
+  it.each([
+    { viewportHeight: null, chartPlotHeightPx: 450 },
+    { viewportHeight: 700, chartPlotHeightPx: 300 },
+    { viewportHeight: 500, chartPlotHeightPx: 280 },
+  ])(
+    'clamps vertical plot height with viewport height $viewportHeight',
+    ({ viewportHeight, chartPlotHeightPx }) => {
+      expect(
+        calculateChartLayout({ ...input, chartWidth: 800, viewportHeight }),
+      ).toMatchObject({
+        chartPlotHeightPx,
+        chartPlotHeightRem: chartPlotHeightPx / 16,
+        fallbackGridHeight: 552,
+        gridHeight: chartPlotHeightPx - 16 + 40,
+      });
+    },
+  );
+
+  it('grows horizontal plots and fallback grids to fit category labels', () => {
+    expect(
+      calculateChartLayout({
+        ...input,
+        isHorizontal: true,
+        chartWidth: 200,
+        viewportHeight: 500,
+        categoryCount: 20,
+        categoryLabelHeight: 30,
+      }),
+    ).toEqual({
+      chartPlotHeightPx: 776,
+      chartPlotHeightRem: 48.5,
+      fallbackGridHeight: 760,
+      gridHeight: 760,
+      xAxisLabelsHeight: 0,
+      xAxisLabelToLegendGap: 16,
+    });
+  });
+
+  it('does not clamp horizontal plots to viewport height', () => {
+    expect(
+      calculateChartLayout({
+        ...input,
+        isHorizontal: true,
+        chartWidth: 800,
+        viewportHeight: 500,
+        categoryLabelHeight: 10,
+        pixelsPerRem: 20,
+      }),
+    ).toMatchObject({
+      chartPlotHeightPx: 450,
+      chartPlotHeightRem: 22.5,
+      fallbackGridHeight: 512,
+      gridHeight: 434,
+      xAxisLabelsHeight: 0,
+    });
+  });
+});
 
 function mockStyles(values: Record<string, string>): CSSStyleDeclaration {
   return {

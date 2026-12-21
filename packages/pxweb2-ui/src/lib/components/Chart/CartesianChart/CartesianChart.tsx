@@ -1,15 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as echarts from 'echarts';
 import cl from 'clsx';
 
 import styles from './CartesianChart.module.scss';
 import { Button } from '../../Button/Button';
-import {
-  buildDatasetOption,
-  buildSeriesOption,
-} from '../Utils/chartOptionBuilder';
+import { buildCartesianChartOption } from './cartesianChartOptionBuilder';
 import { createActiveLineMarker } from '../Utils/chartActiveLineMarker';
-import { getBarLegendSymbol } from '../Utils/chartSymbols';
 import { getFallbackLegendHeight } from '../Utils/chartLegendHelper';
 import { useEChartOption } from '../Utils/useEChartOption';
 import {
@@ -22,8 +18,8 @@ import {
 import { useResponsivePixelsPerRem } from '../Utils/useResponsivePixelsPerRem';
 import { mapPxTableToChartDataset } from '../Utils/chartDataMapper';
 import {
+  calculateChartLayout,
   getAdaptiveValueAxisMin,
-  getAdaptiveValueAxisMax,
   getAdaptiveValueAxisInterval,
   getChartCssVariables,
   checkMultipleUnits,
@@ -38,21 +34,6 @@ import EmptyState from '../../EmptyState/EmptyState';
 import type { EmptyStateProps } from '../../EmptyState/EmptyState';
 import type { PxTable } from '../../../shared-types/pxTable';
 import type { ScreenSize } from '../../../types/screenSize';
-
-// Pixel gap between the x-axis labels and the chart legend.
-const X_AXIS_LABEL_TO_LEGEND_GAP = 16;
-// Pixel padding above the plot area.
-const TOP_CHART_PADDING = 36;
-// Height of plot area in pixels for different screen sizes.
-const CHART_PLOT_HEIGHT_PX: Record<ScreenSize, number> = {
-  xxlarge: 680,
-  xlarge: 542,
-  large: 528,
-  medium: 500,
-  small: 400,
-  xsmall: 300,
-};
-const MIN_HORIZONTAL_CATEGORY_ROW_HEIGHT_PX = 72;
 
 export type ChartInstance = echarts.EChartsType;
 
@@ -96,17 +77,48 @@ export function CartesianChart({
   getTooltipSymbolSvg,
 }: CartesianChartProps) {
   const [isLegendExpanded, setIsLegendExpanded] = useState(false);
+
+  // Chart dimensions state, including the chart width and the viewport height.
+  // Used to calculate the chart's layout and aspect ratio based on the available width and viewport height.
+  const [dimensions, setDimensions] = useState<{
+    chartWidth: number | null;
+    viewportHeight: number | null;
+  }>({ chartWidth: null, viewportHeight: null });
+
+  const { chartWidth, viewportHeight } = dimensions;
+
+  // Handle changes in the chart width and update the dimensions state accordingly.
+  const handleWidthChange = useCallback((chartWidth: number | null) => {
+    const newDimensions = {
+      chartWidth,
+      viewportHeight: typeof window === 'undefined' ? null : window.innerHeight,
+    };
+
+    setDimensions((previous) => {
+      if (
+        previous.chartWidth === newDimensions.chartWidth &&
+        previous.viewportHeight === newDimensions.viewportHeight
+      ) {
+        return previous;
+      }
+
+      return newDimensions;
+    });
+  }, []);
+
   // Stores the position of the chart series the user is currently hovering.
   // null means that no series has been selected yet. A ref is used because
   // this value is only needed by chart event handlers and the tooltip; changing
   // it should not cause the whole chart component to render again.
   const hoveredSeriesIndexRef = useRef<number | null>(null);
+
   // The tooltip formatter updates or clears this marker, which is created only
   // after ECharts is ready. A ref lets the formatter access the current marker
   // without triggering a React render.
   const activeLineMarkerRef = useRef<
     ReturnType<typeof createActiveLineMarker> | undefined
   >(undefined);
+
   const hasMultipleUnits = checkMultipleUnits(pxtable);
   const isHorizontal = seriesType === 'bar' && orientation === 'horizontal';
   const isMediumOrSmallerScreen =
@@ -145,8 +157,6 @@ export function CartesianChart({
   const hasLegendOverflow = dataset.series.length > 5;
   const shouldShowLegendToggle = hasLegendOverflow && isMediumOrSmallerScreen;
   const shouldShowLimitedLegend = shouldShowLegendToggle && !isLegendExpanded;
-  const chartTitle = dataset.title;
-  const chartSourcePart1 = dataset.origin;
   const memoizedAllLegendData = useMemo(
     () => dataset.series.map((series) => series.name),
     [dataset.series],
@@ -224,30 +234,42 @@ export function CartesianChart({
       createCategoryYAxisLabelConfig(screenSize, axisFontSize, axisLineHeight),
     [axisFontSize, screenSize, axisLineHeight],
   );
-  const categoryLabels = dataset.source.map((row) => row.name);
-  const categoryLabelWidth =
-    categoryYAxisLabelConfig.estimateWidth(categoryLabels);
+  const categoryLabels = useMemo(
+    () => dataset.source.map((row) => row.name),
+    [dataset.source],
+  );
+  const categoryLabelWidth = useMemo(
+    () => categoryYAxisLabelConfig.estimateWidth(categoryLabels),
+    [categoryYAxisLabelConfig, categoryLabels],
+  );
+  const categoryLabelHeight = useMemo(
+    () =>
+      isHorizontal
+        ? categoryYAxisLabelConfig.estimateHeight(categoryLabels)
+        : rotatedAxisLabelConfig.estimateHeight(categoryLabels),
+    [
+      isHorizontal,
+      categoryYAxisLabelConfig,
+      rotatedAxisLabelConfig,
+      categoryLabels,
+    ],
+  );
+  const {
+    chartPlotHeightRem,
+    fallbackGridHeight,
+    gridHeight,
+    xAxisLabelsHeight,
+    xAxisLabelToLegendGap,
+  } = calculateChartLayout({
+    screenSize,
+    isHorizontal,
+    chartWidth,
+    viewportHeight,
+    categoryCount: dataset.source.length,
+    categoryLabelHeight,
+    pixelsPerRem,
+  });
 
-  const categoryLabelHeight = isHorizontal
-    ? categoryYAxisLabelConfig.estimateHeight(categoryLabels)
-    : rotatedAxisLabelConfig.estimateHeight(categoryLabels);
-  const xAxisLabelsHeight = isHorizontal
-    ? 0
-    : rotatedAxisLabelConfig.estimateHeight(categoryLabels);
-  const horizontalRowHeight = Math.max(
-    MIN_HORIZONTAL_CATEGORY_ROW_HEIGHT_PX,
-    categoryLabelHeight + 8,
-  );
-  const horizontalChartPlotHeightPx = Math.max(
-    CHART_PLOT_HEIGHT_PX[screenSize],
-    dataset.source.length * horizontalRowHeight +
-      TOP_CHART_PADDING +
-      X_AXIS_LABEL_TO_LEGEND_GAP,
-  );
-  const chartPlotHeightRem =
-    (isHorizontal
-      ? horizontalChartPlotHeightPx
-      : CHART_PLOT_HEIGHT_PX[screenSize]) / pixelsPerRem;
   // Bar charts with no negative values start at zero; a line-chart axis break
   // also requires a zero minimum. Otherwise, use the adaptive minimum so
   // negative values remain visible.
@@ -259,239 +281,87 @@ export function CartesianChart({
     valueAxisBreak;
   const valueAxisMin = valueAxisShouldBeZeroBased ? 0 : getAdaptiveValueAxisMin;
 
-  const option = useMemo<echarts.EChartsOption>(() => {
-    const fallbackLegendHeight = getFallbackLegendHeight(visibleLegendData);
-    const series = buildSeriesOption(dataset, seriesType, resolvedColors).map(
-      (seriesOption, index) => ({
-        ...seriesOption,
-        emphasis: {
-          ...seriesOption.emphasis,
-          ...(isMediumOrSmallerScreen
-            ? { disabled: true }
-            : { focus: 'series' as const }),
+  const formatTooltip = useCallback(
+    (params: unknown) =>
+      formatChartTooltip(
+        params,
+        dataset,
+        hoveredSeriesIndexRef.current,
+        isMediumOrSmallerScreen,
+        {
+          tooltipContent: styles.tooltipContent,
+          tooltipMarker: styles.tooltipMarker,
+          tooltipRow: styles.tooltipRow,
+          tooltipSeries: styles.tooltipSeries,
+          tooltipTitle: styles.tooltipTitle,
         },
-        encode: isHorizontal
-          ? { x: dataset.series[index].key, y: 'name' }
-          : { x: 'name', y: dataset.series[index].key },
+        getTooltipSymbolSvg,
+        (point) => activeLineMarkerRef.current?.update(point),
+      ),
+    [dataset, isMediumOrSmallerScreen, getTooltipSymbolSvg],
+  );
+
+  const option = useMemo<echarts.EChartsOption>(
+    () =>
+      buildCartesianChartOption({
+        dataset,
+        seriesType,
+        isHorizontal,
+        isSmallScreen,
+        isMediumOrSmallerScreen,
+        resolvedColors,
+        visibleLegendData,
+        fallbackGridHeight,
+        xAxisLabelToLegendGap,
+        staticTitle,
+        wrappedCategoryAxisName,
+        wrappedValueAxisName,
+        axisFontSize,
+        axisLineHeight,
+        formatRotatedAxisLabel: rotatedAxisLabelConfig.formatter,
+        formatCategoryYAxisLabel: categoryYAxisLabelConfig.formatter,
+        categoryLabelWidth,
+        resolvedNumberFormatter,
+        valueAxisMin,
+        tooltipClassName: styles.tooltip,
+        valueAxisInterval,
+        valueAxisBreak,
+        valueAxisZeroBased,
+        formatTooltip,
       }),
-    ) as echarts.EChartsOption['series'];
-
-    const gridHeight = isHorizontal
-      ? horizontalChartPlotHeightPx -
-        TOP_CHART_PADDING -
-        X_AXIS_LABEL_TO_LEGEND_GAP
-      : CHART_PLOT_HEIGHT_PX[screenSize] -
-        TOP_CHART_PADDING -
-        X_AXIS_LABEL_TO_LEGEND_GAP +
-        xAxisLabelsHeight;
-
-    const valueAxisBreakOptions = valueAxisBreak
-      ? {
-          breaks: [valueAxisBreak],
-          breakArea: { show: false },
-        }
-      : {};
-
-    return {
-      ...buildDatasetOption(dataset),
-      grid: {
-        top: TOP_CHART_PADDING,
-        height: gridHeight,
-        bottom: fallbackLegendHeight + X_AXIS_LABEL_TO_LEGEND_GAP,
-        left: 0,
-        right: 0,
-        //'same' keeps axis labels inside the grid rect
-        outerBoundsMode: 'same',
-        // 'all' keeps the axis names inside the grid rect
-        outerBoundsContain: 'all',
-      },
-      title: [
-        {
-          text: chartTitle,
-          left: 'left',
-          show: false,
-          top: 'top',
-        },
-        {
-          text: chartSourcePart1,
-          subtext: staticTitle,
-          left: 'left',
-          show: false,
-          bottom: '0',
-        },
-      ],
-
-      xAxis: isHorizontal
-        ? {
-            type: 'value' as const,
-            name: wrappedValueAxisName,
-            axisLabel: isSmallScreen
-              ? {
-                  fontSize: axisFontSize,
-                  rotate: 45,
-                  interval: 0,
-                  align: 'right',
-                  lineHeight: axisLineHeight,
-                  verticalAlign: 'top',
-                  overflow: 'break',
-                  hideOverlap: true,
-                  formatter: (value: string | number) =>
-                    rotatedAxisLabelConfig.formatter(
-                      value,
-                      resolvedNumberFormatter,
-                    ),
-                }
-              : {
-                  fontSize: axisFontSize,
-                  hideOverlap: true,
-                  formatter: (value: string | number) =>
-                    resolvedNumberFormatter(Number(value)),
-                },
-            nameTextStyle: {
-              fontSize: axisFontSize,
-              lineHeight: axisLineHeight,
-            },
-            scale: false,
-            min: valueAxisMin,
-            max: (value) => getAdaptiveValueAxisMax(value, valueAxisZeroBased),
-            axisLine: { show: true },
-            axisTick: { show: true },
-          }
-        : {
-            type: 'category' as const,
-            name: wrappedCategoryAxisName,
-            nameLocation: 'end',
-            // Keeps the axis name clear of the rotated labels instead of using a hardcoded nameGap.
-            nameMoveOverlap: true,
-            nameTextStyle: {
-              fontSize: axisFontSize,
-              lineHeight: axisLineHeight,
-            },
-            axisLabel: {
-              fontSize: axisFontSize,
-              rotate: 45,
-              interval: 0,
-              align: 'right',
-              lineHeight: axisLineHeight,
-              verticalAlign: 'top',
-              overflow: 'break',
-              hideOverlap: true,
-              formatter: (value: string | number) =>
-                rotatedAxisLabelConfig.formatter(value),
-            },
-            axisLine: {
-              show: true,
-              onZero: false,
-            },
-            axisTick: { show: true, alignWithLabel: true },
-          },
-      yAxis: isHorizontal
-        ? {
-            type: 'category' as const,
-            name: wrappedCategoryAxisName,
-            inverse: true,
-            nameLocation: 'start',
-            nameTextStyle: {
-              fontSize: axisFontSize,
-              lineHeight: axisLineHeight,
-            },
-            axisLabel: {
-              fontSize: axisFontSize,
-              width: Math.max(1, categoryLabelWidth),
-              lineHeight: axisLineHeight,
-              align: 'right',
-              formatter: categoryYAxisLabelConfig.formatter,
-            },
-            axisLine: { show: true, onZero: false },
-            axisTick: { show: true, alignWithLabel: true },
-          }
-        : {
-            name: wrappedValueAxisName,
-            axisLabel: {
-              fontSize: axisFontSize,
-              formatter: (value: string | number) =>
-                resolvedNumberFormatter(Number(value)),
-            },
-            nameTextStyle: {
-              fontSize: axisFontSize,
-              lineHeight: axisLineHeight,
-            },
-            scale: false,
-            min: valueAxisMin,
-            max: (value) => getAdaptiveValueAxisMax(value, valueAxisZeroBased),
-            interval: valueAxisInterval,
-            ...valueAxisBreakOptions,
-            axisLine: {
-              show: true,
-              breakLine: false,
-            },
-            axisTick: { show: true },
-          },
-      legend: {
-        data: visibleLegendData,
-        ...(seriesType === 'bar' ? { icon: getBarLegendSymbol() } : {}),
-        orient: 'horizontal',
-        textStyle: {
-          overflow: 'break',
-        },
-      },
-      series,
-      tooltip: {
-        trigger: 'axis',
-        triggerOn: 'mousemove|click|mousewheel',
-        confine: true,
-        appendToBody: true,
-        className: styles.tooltip,
-        formatter: (params: unknown) =>
-          formatChartTooltip(
-            params,
-            dataset,
-            hoveredSeriesIndexRef.current,
-            isMediumOrSmallerScreen,
-            {
-              tooltipContent: styles.tooltipContent,
-              tooltipMarker: styles.tooltipMarker,
-              tooltipRow: styles.tooltipRow,
-              tooltipSeries: styles.tooltipSeries,
-              tooltipTitle: styles.tooltipTitle,
-            },
-            getTooltipSymbolSvg,
-            (point) => activeLineMarkerRef.current?.update(point), // Update the active line marker with the currently hovered tooltip point
-          ),
-      },
-    };
-  }, [
-    visibleLegendData,
-    dataset,
-    seriesType,
-    isHorizontal,
-    resolvedColors,
-    screenSize,
-    xAxisLabelsHeight,
-    isSmallScreen,
-    chartTitle,
-    chartSourcePart1,
-    staticTitle,
-    wrappedCategoryAxisName,
-    wrappedValueAxisName,
-    axisFontSize,
-    axisLineHeight,
-    rotatedAxisLabelConfig,
-    categoryYAxisLabelConfig,
-    categoryLabelWidth,
-    horizontalChartPlotHeightPx,
-    resolvedNumberFormatter,
-    valueAxisMin,
-    valueAxisInterval,
-    valueAxisBreak,
-    isMediumOrSmallerScreen,
-    valueAxisZeroBased,
-    getTooltipSymbolSvg,
-  ]);
+    [
+      dataset,
+      seriesType,
+      isHorizontal,
+      isSmallScreen,
+      isMediumOrSmallerScreen,
+      resolvedColors,
+      visibleLegendData,
+      fallbackGridHeight,
+      xAxisLabelToLegendGap,
+      staticTitle,
+      wrappedCategoryAxisName,
+      wrappedValueAxisName,
+      axisFontSize,
+      axisLineHeight,
+      rotatedAxisLabelConfig,
+      categoryYAxisLabelConfig,
+      categoryLabelWidth,
+      resolvedNumberFormatter,
+      valueAxisMin,
+      valueAxisInterval,
+      valueAxisBreak,
+      valueAxisZeroBased,
+      formatTooltip,
+    ],
+  );
 
   const { divRef, chartRef, estimatedLegendHeight } = useEChartOption(
     option,
     'svg',
+    !hasMultipleUnits,
+    handleWidthChange,
+    gridHeight,
   );
 
   const calculatedLegendHeight =
@@ -499,7 +369,7 @@ export function CartesianChart({
 
   const height =
     chartPlotHeightRem +
-    (xAxisLabelsHeight + X_AXIS_LABEL_TO_LEGEND_GAP + calculatedLegendHeight) /
+    (xAxisLabelsHeight + xAxisLabelToLegendGap + calculatedLegendHeight) /
       pixelsPerRem;
 
   // Run callback function to set reference  current chart Let the parent access the chart instance, then clear it when this effect reruns or unmounts.
@@ -511,7 +381,7 @@ export function CartesianChart({
     return () => {
       onChartReady?.(null);
     };
-  }, [chartRef, option, onChartReady]);
+  }, [chartRef, option, onChartReady, hasMultipleUnits]); // option and hasMultipleUnits are included to ensure the chart is updated when these change.
 
   useEffect(() => {
     // ECharts creates the chart after the component renders. There is nothing
@@ -686,8 +556,9 @@ export function CartesianChart({
     option,
     dataset,
     isMediumOrSmallerScreen,
-    seriesType,
     isHorizontal,
+    hasMultipleUnits,
+    seriesType,
   ]);
 
   return (

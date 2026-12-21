@@ -1,5 +1,109 @@
 import { PxTable } from '../../../shared-types/pxTable';
 import { VartypeEnum } from '../../../shared-types/vartypeEnum';
+import type { ScreenSize } from '../../../types/screenSize';
+
+// Pixel gap between the x-axis labels and the chart legend.
+const X_AXIS_LABEL_TO_LEGEND_GAP = 16;
+// Height of plot area in pixels for different screen sizes.
+const CHART_PLOT_HEIGHT_PX: Record<ScreenSize, number> = {
+  xxlarge: 680,
+  xlarge: 542,
+  large: 528,
+  medium: 500,
+  small: 400,
+  xsmall: 300,
+};
+// Minimum height of a horizontal category row in pixels.
+const MIN_HORIZONTAL_CATEGORY_ROW_HEIGHT_PX = 24;
+// Aspect ratio of the chart's height relative to its width (ideal ratio).
+const CHART_ASPECT_HEIGHT_PER_WIDTH = 9 / 16;
+// Minimum plot height in pixels.
+const MIN_PLOT_HEIGHT_PX = 280;
+// Offset to subtract from the viewport height to determine the maximum plot height.
+const VIEWPORT_HEIGHT_OFFSET_PX = 400;
+
+interface ChartLayoutInput {
+  screenSize: ScreenSize;
+  isHorizontal: boolean;
+  chartWidth: number | null;
+  viewportHeight: number | null;
+  categoryCount: number;
+  categoryLabelHeight: number;
+  pixelsPerRem: number;
+}
+
+/**
+ * Calculates the heights and spacing needed to display a Cartesian chart.
+ *
+ * When the chart width is known, the plot height starts at 9/16 of that width;
+ * otherwise, it uses a default for the screen size. Horizontal charts grow to
+ * fit their category rows. Vertical charts are limited by the viewport height
+ * when available, but never shrink below the minimum plot height.
+ *
+ * @param input - The screen size, orientation, measured dimensions, category
+ *   count and label height, and pixels per rem. Width and viewport height are
+ *   in pixels and may be null before they are measured.
+ * @returns The plot height in pixels and rem, fallback and current grid
+ *   heights, x-axis label height, and the gap before the legend. Grid heights
+ *   use pixels; the fallback is used in the initial ECharts configuration.
+ */
+export function calculateChartLayout({
+  screenSize,
+  isHorizontal,
+  chartWidth,
+  viewportHeight,
+  categoryCount,
+  categoryLabelHeight,
+  pixelsPerRem,
+}: ChartLayoutInput) {
+  const xAxisLabelsHeight = isHorizontal ? 0 : categoryLabelHeight;
+  const horizontalRowHeight = Math.max(
+    MIN_HORIZONTAL_CATEGORY_ROW_HEIGHT_PX,
+    categoryLabelHeight + 8,
+  );
+  // Minimum height for horizontal charts based on the number of rows and row height.
+  const horizontalMinimumHeightPx =
+    categoryCount * horizontalRowHeight + X_AXIS_LABEL_TO_LEGEND_GAP;
+
+  // Fallback plot height for the chart, considering horizontal minimum height if applicable.
+  const fallbackPlotHeightPx = isHorizontal
+    ? Math.max(CHART_PLOT_HEIGHT_PX[screenSize], horizontalMinimumHeightPx)
+    : CHART_PLOT_HEIGHT_PX[screenSize];
+
+  // Base plot height for the chart, calculated from chart width and aspect ratio.
+  const basePlotHeightPx =
+    chartWidth === null
+      ? CHART_PLOT_HEIGHT_PX[screenSize]
+      : chartWidth * CHART_ASPECT_HEIGHT_PER_WIDTH;
+
+  const viewportPlotHeightPx =
+    viewportHeight === null
+      ? basePlotHeightPx
+      : Math.min(basePlotHeightPx, viewportHeight - VIEWPORT_HEIGHT_OFFSET_PX);
+
+  // Select the appropriate chart plot height based on orientation.
+  const chartPlotHeightPx = isHorizontal
+    ? Math.max(basePlotHeightPx, horizontalMinimumHeightPx)
+    : Math.max(MIN_PLOT_HEIGHT_PX, viewportPlotHeightPx);
+
+  return {
+    chartPlotHeightPx,
+    // Convert chart plot height from pixels to rem units.
+    chartPlotHeightRem: chartPlotHeightPx / pixelsPerRem,
+    // Fallback grid height accounts for X-axis labels and remains non-negative.
+    fallbackGridHeight: Math.max(
+      0,
+      fallbackPlotHeightPx - X_AXIS_LABEL_TO_LEGEND_GAP + xAxisLabelsHeight,
+    ),
+    // Grid height for the chart, ensuring it is non-negative and accounts for X-axis labels.
+    gridHeight: Math.max(
+      0,
+      chartPlotHeightPx - X_AXIS_LABEL_TO_LEGEND_GAP + xAxisLabelsHeight,
+    ),
+    xAxisLabelsHeight,
+    xAxisLabelToLegendGap: X_AXIS_LABEL_TO_LEGEND_GAP,
+  };
+}
 
 function resolveCssVariableValue(
   value: string,

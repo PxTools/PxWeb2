@@ -10,6 +10,7 @@ i18n
   supportedLngs: ['en', 'no', 'se', 'ar'],
   // Disable i18next debug logging to keep console clean.
   debug: false,
+  returnEmptyString: true,
     interpolation: {
       escapeValue: false,
     },

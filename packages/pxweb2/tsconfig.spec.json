@@ -3,6 +3,8 @@
   "compilerOptions": {
     "target": "es2021",
     "outDir": "../../dist/out-tsc",
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
     "types": [
       "vitest/globals",
       "vitest/importMeta",
