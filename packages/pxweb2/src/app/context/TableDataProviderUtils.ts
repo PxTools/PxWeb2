@@ -427,6 +427,9 @@ export function reconcileVariableOrders(
     nextOrders.headingChart = headingChart;
   }
 
+  // Recovery step for chart settings. If the chart has no stub (x-axis) variable,
+  // and the previous settings refer to a variable that no longer exists, choose a
+  // valid fallback so the chart has an x-axis.
   if (
     dataViewMode === DataViewModeType.Chart &&
     nextOrders.stubChart.length === 0 &&

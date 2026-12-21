@@ -281,6 +281,7 @@ const TableDataProvider: React.FC<TableDataProviderProps> = ({ children }) => {
    *
    * @param pxTable - The table whose view orders should be initialized and applied.
    * @param dataViewMode - The view mode whose stub and heading order should be applied.
+   * @param preserveChartPivot - Whether to preserve the current chart pivot when initializing orders for the chart view.
    */
   const initializeOrdersForNewTable = React.useCallback(
     (
@@ -327,6 +328,9 @@ const TableDataProvider: React.FC<TableDataProviderProps> = ({ children }) => {
    * @param dataViewMode - The current data view mode (e.g., mobile, desktop, chart).
    * @param lang - The current language code (e.g., 'en', 'no').
    * @param chartPivot - Whether to use incoming, existing, or automatically selected chart orders.
+   *   - `incoming`: use the incoming table's chart order. Used for saved queries.
+   *   - `preserve`: keep the existing chart pivot. Used when user has made explicit changes to the chart pivot.
+   *   - `auto`: choose the chart order automatically. Best view for general use when no explicit chart pivot is set.
    */
   const initializeStubAndHeading = React.useCallback(
     (
@@ -341,6 +345,7 @@ const TableDataProvider: React.FC<TableDataProviderProps> = ({ children }) => {
           dataViewMode,
           chartPivot === 'incoming',
         );
+        // For future use when switching language and we want to preserve the chart pivot if applicable.
         if (
           chartPivot === 'preserve' &&
           dataViewMode === DataViewModeType.Chart &&
