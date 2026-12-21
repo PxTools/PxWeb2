@@ -609,7 +609,7 @@ const TableDataProvider: React.FC<TableDataProviderProps> = ({ children }) => {
       const selectionMap = new Map(
         variablesSelection.selection.map((selection) => [
           selection.variableCode,
-          new Set(selection.valueCodes),
+          selection.valueCodes ?? [],
         ]),
       );
 
@@ -618,16 +618,17 @@ const TableDataProvider: React.FC<TableDataProviderProps> = ({ children }) => {
         (variable) => selectionMap.has(variable.id),
       );
 
-      // Filter out values in each variable that are not present in variablesSelection
+      // Display order follows the metadata-sorted selection, not the cache that retains removed values.
       pxTable.metadata.variables.forEach((variable) => {
-        const selectedValues = selectionMap.get(variable.id);
-        if (selectedValues) {
-          variable.values = variable.values.filter((value) =>
-            selectedValues.has(value.code),
-          );
-        } else {
-          variable.values = [];
-        }
+        const valuesByCode = new Map(
+          variable.values.map((value) => [value.code, value]),
+        );
+        variable.values = (selectionMap.get(variable.id) ?? []).flatMap(
+          (code) => {
+            const value = valuesByCode.get(code);
+            return value ? [value] : [];
+          },
+        );
       });
 
       return pxTable;
