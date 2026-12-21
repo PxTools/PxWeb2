@@ -744,7 +744,7 @@ const TableDataProvider: React.FC<TableDataProviderProps> = ({ children }) => {
    *
    * @param pxTable - PxTable containing the data and metadata from the new API-call.
    * @param diffVariablesSelection - Variables selection containing only the variables and values not already loaded in the accumulated data.
-   * @param variablesSelection - Variables selection containing all variables and values selected by the user.  
+   * @param variablesSelection - Variables selection containing all variables and values selected by the user.
    */
   const mergeWithAccumulatedData = React.useCallback(
     (
