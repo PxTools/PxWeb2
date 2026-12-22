@@ -196,7 +196,7 @@ export function getEstimatedLegendHeight(
     return null;
   }
 
-  const columnCount = Math.min(getLegendColumnCount(chartWidth), data.length);
+  const columnCount = getLegendColumnCount(chartWidth);
   // Each column gets an equal share of the chart width. Keep a small amount
   // of space for the legend symbol and its surrounding padding.
   const textWidth = Math.max(
@@ -268,10 +268,7 @@ function applyHorizontalLegendColumns(
     return [legend];
   }
 
-  const columnCount = Math.min(
-    getLegendColumnCount(chart.getWidth()),
-    data.length,
-  );
+  const columnCount = getLegendColumnCount(chart.getWidth());
   const columnWidth = chart.getWidth() / columnCount;
   const textWidth = Math.max(80, columnWidth - LEGEND_COLUMN_PADDING);
   const fontSize = getLegendFontSize();
