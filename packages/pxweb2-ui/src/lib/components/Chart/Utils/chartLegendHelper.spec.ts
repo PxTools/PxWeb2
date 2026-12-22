@@ -55,9 +55,55 @@ describe('legend height estimates', () => {
     expect(getFallbackLegendHeight(undefined)).toBe(0);
     expect(getFallbackLegendHeight([])).toBe(0);
   });
+
+  it('estimates wrapping using the responsive column width for fewer than three entries', () => {
+    const label = Array(12).fill('word').join(' ');
+
+    expect(getEstimatedLegendHeight(1200, [label], 14)).toBe(40);
+    expect(getEstimatedLegendHeight(1200, [label, 'B'], 14)).toBe(40);
+  });
 });
 
 describe('applyResponsiveLegend', () => {
+  it.each([
+    { width: 320, data: ['A', 'B'], left: [0], columnWidth: 320 },
+    { width: 768, data: ['A'], left: [0], columnWidth: 384 },
+    { width: 1200, data: ['A'], left: [0], columnWidth: 400 },
+    { width: 1200, data: ['A', 'B'], left: [0, 400], columnWidth: 400 },
+    {
+      width: 1200,
+      data: ['A', 'B', 'C'],
+      left: [0, 400, 800],
+      columnWidth: 400,
+    },
+  ])(
+    'keeps legend positions at the responsive column width with $data at $width',
+    ({ width, data, left, columnWidth }) => {
+      const result = applyResponsiveLegend(createChartMock(width), {
+        legend: { data },
+      });
+      const legends = result.legend as LegendComponentOption[];
+
+      expect(legends.map((legend) => legend.left)).toEqual(left);
+      expect(legends.map((legend) => legend.width)).toEqual(
+        left.map(() => columnWidth),
+      );
+    },
+  );
+
+  it('wraps a single legend entry to the responsive column width', () => {
+    const label = Array(12).fill('word').join(' ');
+    const result = applyResponsiveLegend(createChartMock(1200), {
+      legend: { data: [label] },
+    });
+    const legend = (result.legend as LegendComponentOption[])[0];
+
+    expect(legend.textStyle).toMatchObject({ width: 368 });
+    expect((legend.formatter as (name: string) => string)(label)).toBe(
+      `${Array(9).fill('word').join(' ')}\n${Array(3).fill('word').join(' ')}`,
+    );
+  });
+
   it('splits horizontal legend data into balanced vertical columns', () => {
     const chart = createChartMock(768);
     const option: EChartsOption = {
